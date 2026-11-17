@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { type Context, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./auth";
@@ -41,7 +41,9 @@ export interface Library {
   resetDemo: () => Promise<void>;
 }
 
-const LibraryContext = createContext<Library | null>(null);
+// One context instance across hot module reloads (see settings.tsx).
+const g_LibraryContext = globalThis as typeof globalThis & { __pkdx_LibraryContext?: Context<Library | null> };
+const LibraryContext = (g_LibraryContext.__pkdx_LibraryContext ??= createContext<Library | null>(null));
 
 const uid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();

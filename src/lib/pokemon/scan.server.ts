@@ -57,9 +57,12 @@ const GEMINI_RESPONSE_SCHEMA = {
   required: ["is_pokemon_card", "name_en", "language", "confidence"],
 } as const;
 
-// gemini-2.5-flash is closed to new Google accounts (404), so use its successor.
-const GEMINI_MODEL = "gemini-3.8-flash";
-const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+// gemini-2.5-flash is closed to new Google accounts (404). Try these in order;
+// later models are fallbacks for when one is overloaded (500/503), missing (404) or slow.
+const GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.7-flash"] as const;
+const GEMINI_TIMEOUT_MS = 30_000;
+const geminiEndpoint = (model: string) =>
+  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 class GeminiError extends Error {
   constructor(
@@ -113,17 +116,24 @@ export async function detectCard(imageDataUrl: string): Promise<Detection> {
       },
   });
 
-  // Gemini sometimes answers 500/503 under load; retry briefly before giving up.
-  let res!: Response;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    res = await fetch(GEMINI_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body,
-    });
-    if (res.status !== 500 && res.status !== 503) break;
-    if (attempt < 2) await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+  let res: Response | null = null;
+  for (const model of GEMINI_MODELS) {
+    try {
+      res = await fetch(geminiEndpoint(model), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body,
+        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+      });
+    } catch (err) {
+      console.error(`Gemini ${model} request failed`, (err as Error)?.name);
+      res = null;
+      continue;
+    }
+    if (res.ok || ![404, 500, 503].includes(res.status)) break;
+    console.error(`Gemini ${model} unavailable (${res.status}), trying next model`);
   }
+  if (!res) throw new GeminiError("GEMINI_TIMEOUT", 503);
 
   if (!res.ok) {
     const errBody = await res.text().catch(() => "");

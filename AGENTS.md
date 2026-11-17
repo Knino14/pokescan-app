@@ -40,3 +40,4 @@ use the editor.
 - PWA is manifest-only (no service worker) — installable, not offline.
 - Set explorer (`/expansion/$id`) loads the checklist from one TCGdex set request, then fetches rarity/prices in batches of 20 via `getCardsByIds` (TCGdex GraphQL lacks pricing; one request per card keeps each server call small). Pinned special sets live in `FEATURED_SET_IDS` (`src/lib/pokemon/sets.ts`).
 - Multi-select uses `useSelection` + `SelectionBar` (`src/components/app/selection.tsx`) and the batch methods on `useLibrary()` (`removeScans`, `addManyToBinder`, `removeManyFromBinder`).
+- The app wallpaper is a `wallpaper` setting (https card-art URL or a ≤640px JPEG data URL) saved with the other preferences in `profiles` / localStorage and rendered once by `WallpaperLayer` in `__root.tsx`; keeps uploads out of storage buckets for a purely cosmetic layer.

@@ -98,10 +98,10 @@ export function WallpaperPicker() {
             <SheetDescription>Elige el arte de una carta de tu historial o colecciones, o sube una imagen.</SheetDescription>
           </SheetHeader>
           <div className="grid grid-cols-2 gap-2 px-4">
-            <Button variant={current ? "secondary" : "default"} onClick={() => choose(null)}>
+            <Button variant={current ? "secondary" : "default"} className="h-auto min-w-0 whitespace-normal py-2.5 text-xs" onClick={() => choose(null)}>
               <Ban /> Ninguno (Por defecto)
             </Button>
-            <Button variant="secondary" onClick={() => fileRef.current?.click()}>
+            <Button variant="secondary" className="h-auto min-w-0 whitespace-normal py-2.5 text-xs" onClick={() => fileRef.current?.click()}>
               <ImageUp /> Subir imagen
             </Button>
             <input

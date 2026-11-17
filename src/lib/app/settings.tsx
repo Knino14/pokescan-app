@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type Context, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./auth";
@@ -28,7 +28,10 @@ interface SettingsState {
   ratesUpdated: string | null;
 }
 
-const SettingsContext = createContext<SettingsState | null>(null);
+// Keep one context instance across hot module reloads; a re-created context leaves
+// already-mounted consumers outside the (old) provider and blanks the screen.
+const globalCtx = globalThis as typeof globalThis & { __pkdxSettingsCtx?: Context<SettingsState | null> };
+const SettingsContext = (globalCtx.__pkdxSettingsCtx ??= createContext<SettingsState | null>(null));
 
 interface RawSettings {
   theme?: unknown;

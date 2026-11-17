@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { type Context, createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,7 +9,9 @@ interface AuthState {
   signOut: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthState>({ user: null, loading: true, signOut: async () => {} });
+// One context instance across hot module reloads (see settings.tsx).
+const g_AuthContext = globalThis as typeof globalThis & { __pkdx_AuthContext?: Context<AuthState> };
+const AuthContext = (g_AuthContext.__pkdx_AuthContext ??= createContext<AuthState>({ user: null, loading: true, signOut: async () => {} }));
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();

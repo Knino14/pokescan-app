@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { type Context, createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -24,7 +24,9 @@ export interface OpenCardInput {
   scan?: { confidence: number; foil: string | null };
 }
 
-const Ctx = createContext<{ openCard: (input: OpenCardInput) => void }>({ openCard: () => {} });
+// One context instance across hot module reloads (see settings.tsx).
+const g_Ctx = globalThis as typeof globalThis & { __pkdx_Ctx?: Context<{ openCard: (input: OpenCardInput) => void }> };
+const Ctx = (g_Ctx.__pkdx_Ctx ??= createContext<{ openCard: (input: OpenCardInput) => void }>({ openCard: () => {} }));
 export const useCardDetail = () => useContext(Ctx);
 
 export function CardDetailProvider({ children }: { children: ReactNode }) {

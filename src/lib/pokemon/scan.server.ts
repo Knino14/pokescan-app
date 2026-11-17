@@ -95,10 +95,7 @@ export async function detectCard(imageDataUrl: string): Promise<Detection> {
   const apiKey = process.env["GEMINI_API_KEY"]?.trim();
   if (!apiKey) throw new GeminiError("AI_NOT_CONFIGURED", 503);
 
-  const res = await fetch(GEMINI_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({
+  const body = JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM }] },
       contents: [
         {
@@ -114,12 +111,23 @@ export async function detectCard(imageDataUrl: string): Promise<Detection> {
         responseSchema: GEMINI_RESPONSE_SCHEMA,
         temperature: 0.1,
       },
-    }),
   });
 
+  // Gemini sometimes answers 500/503 under load; retry briefly before giving up.
+  let res!: Response;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    res = await fetch(GEMINI_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body,
+    });
+    if (res.status !== 500 && res.status !== 503) break;
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+  }
+
   if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    console.error(`Gemini API error ${res.status}: ${body.slice(0, 500)}`);
+    const errBody = await res.text().catch(() => "");
+    console.error(`Gemini API error ${res.status}: ${errBody.slice(0, 500)}`);
     throw new GeminiError(`GEMINI_HTTP_${res.status}`, res.status);
   }
 

@@ -29,7 +29,9 @@ export const scanCard = createServerFn({ method: "POST" })
             ? "Falta configurar la clave de Gemini (GEMINI_API_KEY)."
             : status === 401 || status === 403
               ? "La clave de Gemini no es válida o no tiene permiso para usar el modelo."
-              : "No pudimos analizar la imagen. Intenta con mejor luz y la carta centrada.";
+              : status === 500 || status === 503
+                ? "Gemini está saturado en este momento. Inténtalo de nuevo en unos segundos."
+                : "No pudimos analizar la imagen. Intenta con mejor luz y la carta centrada.";
       return { card: null, language: "EN", confidence: 0, detected: empty, error: msg };
     }
 

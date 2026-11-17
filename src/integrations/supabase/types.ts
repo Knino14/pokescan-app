@@ -14,7 +14,146 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      cards_cache: {
+        Row: {
+          data: Json
+          id: string
+          locale: string
+          updated_at: string
+        }
+        Insert: {
+          data: Json
+          id: string
+          locale?: string
+          updated_at?: string
+        }
+        Update: {
+          data?: Json
+          id?: string
+          locale?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      collection_cards: {
+        Row: {
+          card: Json
+          card_id: string
+          collection_id: string
+          created_at: string
+          id: string
+          language: string
+          user_id: string
+        }
+        Insert: {
+          card: Json
+          card_id: string
+          collection_id: string
+          created_at?: string
+          id?: string
+          language?: string
+          user_id?: string
+        }
+        Update: {
+          card?: Json
+          card_id?: string
+          collection_id?: string
+          created_at?: string
+          id?: string
+          language?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_cards_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collections: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          currency: string
+          id: string
+          price_source: string
+          theme: string
+          trainer_name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          id: string
+          price_source?: string
+          theme?: string
+          trainer_name?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          id?: string
+          price_source?: string
+          theme?: string
+          trainer_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      scans: {
+        Row: {
+          card: Json
+          card_id: string
+          created_at: string
+          id: string
+          language: string
+          user_id: string
+        }
+        Insert: {
+          card: Json
+          card_id: string
+          created_at?: string
+          id?: string
+          language?: string
+          user_id?: string
+        }
+        Update: {
+          card?: Json
+          card_id?: string
+          created_at?: string
+          id?: string
+          language?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

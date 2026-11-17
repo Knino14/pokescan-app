@@ -2,6 +2,7 @@ import { z } from "zod";
 import { normalizeLang } from "./labels";
 import type { CardSummary, LangCode } from "./types";
 import { fetchCard, listCards } from "./tcgdex.server";
+import { geminiJson, parseJsonText } from "@/lib/ai/gemini.server";
 
 const detectionSchema = z.object({
   is_pokemon_card: z.boolean().catch(true),
@@ -57,102 +58,28 @@ const GEMINI_RESPONSE_SCHEMA = {
   required: ["is_pokemon_card", "name_en", "language", "confidence"],
 } as const;
 
-// gemini-2.5-flash is closed to new Google accounts (404). Try these in order;
-// later models are fallbacks for when one is overloaded (500/503), missing (404) or slow.
-const GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.7-flash"] as const;
-const GEMINI_TIMEOUT_MS = 30_000;
-const geminiEndpoint = (model: string) =>
-  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-
-class GeminiError extends Error {
-  constructor(
-    message: string,
-    public statusCode: number,
-  ) {
-    super(message);
-  }
-}
-
-function parseDetection(text: string): Detection {
-  const tryParse = (raw: string) => {
-    try {
-      const parsed = detectionSchema.safeParse(JSON.parse(raw));
-      return parsed.success ? parsed.data : null;
-    } catch {
-      return null;
-    }
-  };
-  const direct = tryParse(text);
-  if (direct) return direct;
-  const match = text.match(/\{[\s\S]*\}/);
-  const fallback = match ? tryParse(match[0]) : null;
-  if (fallback) return fallback;
-  throw new GeminiError("INVALID_AI_RESPONSE", 502);
-}
+const settled = <T>(r: PromiseSettledResult<T>): T | null => (r.status === "fulfilled" ? r.value : null);
 
 export async function detectCard(imageDataUrl: string): Promise<Detection> {
   const m = imageDataUrl.match(/^data:(image\/[a-z+]+);base64,(.+)$/);
   if (!m) throw new Error("INVALID_IMAGE");
   const [, mediaType, base64] = m as unknown as [string, string, string];
-  // Any key format is accepted (classic "AIza…" or service-account "AQ." keys); no prefix checks.
-  const apiKey = process.env["GEMINI_API_KEY"]?.trim();
-  if (!apiKey) throw new GeminiError("AI_NOT_CONFIGURED", 503);
-
-  const body = JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { text: "Identifica esta carta Pokémon y devuelve los datos solicitados." },
-            { inlineData: { mimeType: mediaType, data: base64 } },
-          ],
-        },
-      ],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: GEMINI_RESPONSE_SCHEMA,
-        temperature: 0.1,
-      },
+  const text = await geminiJson({
+    system: SYSTEM,
+    parts: [
+      { text: "Identifica esta carta Pokémon y devuelve los datos solicitados." },
+      { inlineData: { mimeType: mediaType, data: base64 } },
+    ],
+    responseSchema: GEMINI_RESPONSE_SCHEMA,
+    temperature: 0.1,
+    // No thinking: the card text is read directly, so JSON comes back immediately.
+    thinkingBudget: 0,
+    timeoutMs: 15_000,
   });
-
-  let res: Response | null = null;
-  for (const model of GEMINI_MODELS) {
-    try {
-      res = await fetch(geminiEndpoint(model), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body,
-        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-      });
-    } catch (err) {
-      console.error(`Gemini ${model} request failed`, (err as Error)?.name);
-      res = null;
-      continue;
-    }
-    if (res.ok || ![404, 500, 503].includes(res.status)) break;
-    console.error(`Gemini ${model} unavailable (${res.status}), trying next model`);
-  }
-  if (!res) throw new GeminiError("GEMINI_TIMEOUT", 503);
-
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => "");
-    console.error(`Gemini API error ${res.status}: ${errBody.slice(0, 500)}`);
-    throw new GeminiError(`GEMINI_HTTP_${res.status}`, res.status);
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const json: any = await res.json();
-  const parts: Array<{ text?: string; thought?: boolean }> = json?.candidates?.[0]?.content?.parts ?? [];
-  const text = parts
-    .filter((p) => !p.thought && typeof p.text === "string")
-    .map((p) => p.text)
-    .join("");
-  if (!text) {
-    console.error("Gemini returned no text", json?.promptFeedback ?? json?.candidates?.[0]?.finishReason);
-    throw new GeminiError("EMPTY_AI_RESPONSE", 502);
-  }
-  return parseDetection(text);
+  return parseJsonText(text, (v) => {
+    const parsed = detectionSchema.safeParse(v);
+    return parsed.success ? parsed.data : null;
+  });
 }
 
 const normNum = (s: string | null | undefined) => (s ?? "").trim().toUpperCase().replace(/^0+(?=\w)/, "");
@@ -190,8 +117,9 @@ export async function matchCard(d: Detection): Promise<{ card: CardSummary | nul
   const language = normalizeLang(d.language);
   let card: CardSummary | null = null;
   if (language === "JP") {
-    card = await searchLocale("ja", d.name_printed, d).catch(() => null);
-    if (!card) card = await searchLocale("en", d.name_en, d).catch(() => null);
+    // Search the Japanese and English catalogs at the same time; prefer the Japanese print.
+    const [ja, en] = await Promise.allSettled([searchLocale("ja", d.name_printed, d), searchLocale("en", d.name_en, d)]);
+    card = settled(ja) ?? settled(en);
   } else {
     card = await searchLocale("en", d.name_en, d).catch(() => null);
   }

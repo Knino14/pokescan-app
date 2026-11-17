@@ -6,19 +6,19 @@ import type { CardSummary, LangCode } from "./types";
 import { fetchCard, listCards } from "./tcgdex.server";
 
 const detectionSchema = z.object({
-  is_pokemon_card: z.boolean(),
-  name_en: z.string(),
-  name_printed: z.string(),
-  number: z.string().nullable(),
-  set_total: z.string().nullable(),
-  set_name: z.string().nullable(),
-  set_code: z.string().nullable(),
-  language: z.string(),
-  rarity: z.string().nullable(),
-  foil: z.string().nullable(),
-  hp: z.number().nullable(),
-  illustrator: z.string().nullable(),
-  confidence: z.number(),
+  is_pokemon_card: z.boolean().catch(true),
+  name_en: z.string().catch(""),
+  name_printed: z.string().nullish().transform((v) => v ?? ""),
+  number: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? null : String(v))),
+  set_total: z.union([z.string(), z.number()]).nullish().transform((v) => (v == null ? null : String(v))),
+  set_name: z.string().nullish().transform((v) => v ?? null),
+  set_code: z.string().nullish().transform((v) => v ?? null),
+  language: z.string().nullish().transform((v) => v ?? "EN"),
+  rarity: z.string().nullish().transform((v) => v ?? null),
+  foil: z.string().nullish().transform((v) => v ?? null),
+  hp: z.union([z.number(), z.string()]).nullish().transform((v) => (v == null || v === "" ? null : Number(v) || null)),
+  illustrator: z.string().nullish().transform((v) => v ?? null),
+  confidence: z.number().nullish().transform((v) => v ?? 0.6),
 });
 
 export type Detection = z.infer<typeof detectionSchema>;

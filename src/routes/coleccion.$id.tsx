@@ -8,6 +8,7 @@ import { useCardDetail } from "@/components/app/card-detail";
 import { CardThumb } from "@/components/app/card-thumb";
 import { PageHeader } from "@/components/app/page-header";
 import { DeckBuilderButton } from "@/components/app/deck-builder";
+import { SelectableTile, SelectToggle, SelectionBar, useSelection } from "@/components/app/selection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -49,6 +50,7 @@ function BinderPage() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [name, setName] = useState("");
+  const selection = useSelection();
 
   if (!binder) {
     return (
@@ -74,6 +76,8 @@ function BinderPage() {
         eyebrow={`${binder.cards.length} cartas · ${fmtUsd(value)}`}
         title={binder.name}
         action={
+          <div className="flex items-center gap-2">
+          {binder.cards.length > 0 && <SelectToggle selection={selection} />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="glass" size="icon" aria-label="Opciones">
@@ -94,6 +98,7 @@ function BinderPage() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
         }
       />
 
@@ -105,26 +110,35 @@ function BinderPage() {
 
       <div className="grid grid-cols-2 gap-4 px-5 sm:grid-cols-3">
         {binder.cards.map((c) => (
-          <div key={c.id} className="relative">
+          <SelectableTile
+            key={c.id}
+            active={selection.active}
+            selected={selection.has(c.id)}
+            onToggle={() => selection.toggle(c.id)}
+            label={c.card.name}
+          >
             <CardThumb
               card={c.card}
               language={c.language}
               onClick={() => openCard({ id: c.cardId, locale: c.card.locale, snapshot: c.card, language: c.language })}
             />
-            <button
-              type="button"
-              aria-label="Quitar de la colección"
-              onClick={async () => {
-                await lib.removeFromBinder(binder.id, c.id);
-                toast("Quitada de la colección");
-              }}
-              className="glass-strong absolute right-3 top-3 grid size-8 place-items-center rounded-full text-muted-foreground hover:text-destructive"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
+            {!selection.active && (
+              <button
+                type="button"
+                aria-label="Quitar de la colección"
+                onClick={async () => {
+                  await lib.removeFromBinder(binder.id, c.id);
+                  toast("Quitada de la colección");
+                }}
+                className="glass-strong absolute right-3 top-3 grid size-8 place-items-center rounded-full text-muted-foreground hover:text-destructive"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </SelectableTile>
         ))}
       </div>
+      {selection.active && <div className="h-28" aria-hidden />}
       {binder.cards.length === 0 && (
         <div className="glass mx-5 rounded-3xl p-8 text-center">
           <p className="font-semibold">Carpeta vacía</p>
@@ -134,6 +148,23 @@ function BinderPage() {
           </Button>
         </div>
       )}
+
+      <SelectionBar
+        selection={selection}
+        visibleIds={binder.cards.map((c) => c.id)}
+        items={binder.cards.filter((c) => selection.ids.has(c.id)).map((c) => ({ card: c.card, language: c.language }))}
+        excludeBinderId={binder.id}
+        deleteTitle={`¿Quitar ${selection.ids.size} ${selection.ids.size === 1 ? "carta" : "cartas"} de “${binder.name}”?`}
+        deleteDescription="Se quitarán de esta carpeta. Tu historial no se modifica."
+        onDelete={async () => {
+          try {
+            await lib.removeManyFromBinder(binder.id, [...selection.ids]);
+            toast(`${selection.ids.size} ${selection.ids.size === 1 ? "carta quitada" : "cartas quitadas"} de la colección`);
+          } catch {
+            toast.error("No se pudieron quitar las cartas.");
+          }
+        }}
+      />
 
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
         <DialogContent className="w-[calc(100%-2rem)]">

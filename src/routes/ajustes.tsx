@@ -40,7 +40,7 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
 
 function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="flex rounded-full bg-secondary p-1">
+    <div className="inline-flex rounded-full bg-secondary p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -104,7 +104,11 @@ function SettingsPage() {
           </div>
         </div>
         <div className="border-t" />
-        <Row title="Fuente de precios" hint="Precio de referencia en todas las cartas">
+        <div className="space-y-3 py-4">
+          <div>
+            <p className="font-semibold">Fuente de precios</p>
+            <p className="text-xs text-muted-foreground">Precio de referencia en todas las cartas</p>
+          </div>
           <Segmented
             value={settings.priceSource}
             onChange={(v) => update({ priceSource: v })}
@@ -113,7 +117,7 @@ function SettingsPage() {
               { value: "cardmarket", label: "Cardmarket" },
             ]}
           />
-        </Row>
+        </div>
       </section>
 
       <h2 className="px-5 pb-3 pt-8 text-lg font-bold">Cuenta de entrenador</h2>

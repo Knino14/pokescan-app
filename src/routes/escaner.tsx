@@ -157,7 +157,8 @@ function Scanner() {
       <video ref={videoRef} playsInline muted autoPlay className="absolute inset-0 h-full w-full object-cover" />
 
       {cam !== "live" && (
-        <div className="aurora absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 text-center">
+        <div className={cn("aurora absolute inset-0", busy && "[&>*]:invisible")}>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 text-center">
           {cam === "starting" ? (
             <>
               <Loader2 className="size-8 animate-spin text-scanner" />
@@ -175,6 +176,7 @@ function Scanner() {
               )}
             </>
           )}
+        </div>
         </div>
       )}
 

@@ -28,24 +28,11 @@ const ARTISTS: { name: string; query: string; coverId: string }[] = [
 
 const localeSchema = z.enum(["en", "ja"]);
 
+/** Server-only cache read: cards_cache has no client grants, so it is read with the server client. */
 async function readCache(id: string, locale: string): Promise<CardSummary | null> {
   try {
-    const url = process.env["SUPABASE_URL"];
-    const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-    if (!url || !key) return null;
-    const { createClient } = await import("@supabase/supabase-js");
-    const sb = createClient(url, key, {
-      auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
-      global: {
-        fetch: (input, init) => {
-          const h = new Headers(init?.headers);
-          if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`) h.delete("Authorization");
-          h.set("apikey", key);
-          return fetch(input, { ...init, headers: h });
-        },
-      },
-    });
-    const { data } = await sb.from("cards_cache").select("data").eq("id", id).eq("locale", locale).maybeSingle();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin.from("cards_cache").select("data").eq("id", id).eq("locale", locale).maybeSingle();
     return (data?.data as unknown as CardSummary) ?? null;
   } catch {
     return null;

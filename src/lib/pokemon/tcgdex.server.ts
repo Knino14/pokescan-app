@@ -1,4 +1,5 @@
-import type { CardSummary, Locale, SetSummary } from "./types";
+import type { CardSummary, Locale, SetChecklistCard, SetDetail, SetSummary } from "./types";
+import { FEATURED_SET_IDS, sortByLocalId } from "./sets";
 
 const BASE = "https://api.tcgdex.net/v2";
 
@@ -96,23 +97,48 @@ export async function listCards(locale: Locale, params: Record<string, string>):
   return (res ?? []).filter((c) => !isPocket(c.id) && !isPocket(c.image));
 }
 
+function toSetSummary(s: Raw, featured: boolean): SetSummary {
+  return {
+    id: String(s.id),
+    name: String(s.name),
+    logo: s.logo ? `${s.logo}.webp` : null,
+    symbol: s.symbol ? `${s.symbol}.webp` : null,
+    total: num(s.cardCount?.total),
+    official: num(s.cardCount?.official),
+    releaseDate: typeof s.releaseDate === "string" ? s.releaseDate : null,
+    featured,
+  };
+}
+
+/** Latest physical-TCG sets, with pinned special sets (FEATURED_SET_IDS) first. Logo-less sets are kept when they are full expansions. */
 export async function fetchLatestSets(limit: number): Promise<SetSummary[]> {
-  const res = await tcgdex<Raw[]>("en/sets", {
-    "sort:field": "releaseDate",
-    "sort:order": "DESC",
-    "pagination:itemsPerPage": "40",
-  });
-  return (res ?? [])
-    .filter((s) => s.logo && !isPocket(s.id))
-    .slice(0, limit)
-    .map((s) => ({
-      id: String(s.id),
-      name: String(s.name),
-      logo: s.logo ? `${s.logo}.webp` : null,
-      symbol: s.symbol ? `${s.symbol}.webp` : null,
-      total: num(s.cardCount?.total),
-      official: num(s.cardCount?.official),
-    }));
+  const featuredIds = new Set<string>(FEATURED_SET_IDS);
+  const [res, ...pinned] = await Promise.all([
+    tcgdex<Raw[]>("en/sets", {
+      "sort:field": "releaseDate",
+      "sort:order": "DESC",
+      "pagination:itemsPerPage": "40",
+    }),
+    ...FEATURED_SET_IDS.map((id) => tcgdex<Raw>(`en/sets/${id}`).catch(() => null)),
+  ]);
+  const featured = pinned.filter((s): s is Raw => !!s).map((s) => toSetSummary(s, true));
+  const latest = (res ?? [])
+    .filter((s) => !featuredIds.has(String(s.id)) && !isPocket(s.id) && (s.logo || (num(s.cardCount?.official) ?? 0) >= 60))
+    .slice(0, Math.max(0, limit - featured.length))
+    .map((s) => toSetSummary(s, false));
+  return [...featured, ...latest];
+}
+
+export async function fetchSetDetail(id: string): Promise<SetDetail | null> {
+  const raw = await tcgdex<Raw>(`en/sets/${encodeURIComponent(id)}`);
+  if (!raw || isPocket(raw.id)) return null;
+  const cards: SetChecklistCard[] = (Array.isArray(raw.cards) ? raw.cards : [])
+    .filter((c: Raw) => c && c.id)
+    .map((c: Raw) => ({ id: String(c.id), localId: String(c.localId ?? ""), name: String(c.name ?? ""), image: c.image ?? null }));
+  return {
+    set: { ...toSetSummary(raw, FEATURED_SET_IDS.includes(String(raw.id) as never)), serieName: raw.serie?.name ?? null },
+    cards: sortByLocalId(cards),
+  };
 }
 
 /** Finds the same print in another language: same Pokédex number + illustrator, preferring same rarity. */

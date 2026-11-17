@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { ArtistFeature, CardSummary, HomeFeed, PriceComparison, Rates, SetSummary } from "./types";
+import type { ArtistFeature, CardSummary, HomeFeed, PriceComparison, Rates, SetDetail, SetSummary } from "./types";
 import { FALLBACK_RATES } from "./pricing";
-import { fetchCard, fetchLatestSets, listCards } from "./tcgdex.server";
+import { fetchCard, fetchLatestSets, fetchSetDetail, listCards } from "./tcgdex.server";
 
 const TRENDING_IDS = [
   "swsh7-215",
@@ -88,6 +88,10 @@ export const getCardsByIds = createServerFn({ method: "GET" })
     const cards = await Promise.all(data.ids.map((id) => fetchCard(id, "en").catch(() => null)));
     return cards.filter((c): c is CardSummary => !!c);
   });
+
+export const getSetDetail = createServerFn({ method: "GET" })
+  .validator((input: { id: string }) => z.object({ id: z.string().trim().min(1).max(40) }).parse(input))
+  .handler(async ({ data }): Promise<SetDetail | null> => fetchSetDetail(data.id));
 
 export const getArtistCards = createServerFn({ method: "GET" })
   .validator((input: { name: string }) => z.object({ name: z.string().trim().min(2).max(60) }).parse(input))

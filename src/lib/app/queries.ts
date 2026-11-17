@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getArtistCards, getCard, getHomeFeed, getPriceComparison, getRates } from "@/lib/pokemon/catalog.functions";
+import { getArtistCards, getCard, getCardsByIds, getHomeFeed, getPriceComparison, getRates, getSetDetail } from "@/lib/pokemon/catalog.functions";
 import type { Locale } from "@/lib/pokemon/types";
 
 export const homeFeedQuery = () =>
@@ -26,5 +26,20 @@ export const artistQuery = (name: string) =>
   queryOptions({
     queryKey: ["artist", name],
     queryFn: () => getArtistCards({ data: { name } }),
+    staleTime: 1000 * 60 * 60,
+  });
+
+export const setDetailQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["set", id],
+    queryFn: () => getSetDetail({ data: { id } }),
+    staleTime: 1000 * 60 * 60,
+  });
+
+/** Full card details (rarity, prices) for one batch of up to 20 checklist ids. */
+export const cardBatchQuery = (ids: string[]) =>
+  queryOptions({
+    queryKey: ["card-batch", ids.join(",")],
+    queryFn: () => getCardsByIds({ data: { ids } }),
     staleTime: 1000 * 60 * 60,
   });

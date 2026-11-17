@@ -1,6 +1,4 @@
-import { NoObjectGeneratedError, Output, streamText } from "ai";
 import { z } from "zod";
-import { createLovableAiGatewayProvider } from "@/lib/ai/gateway.server";
 import { normalizeLang } from "./labels";
 import type { CardSummary, LangCode } from "./types";
 import { fetchCard, listCards } from "./tcgdex.server";
@@ -38,40 +36,104 @@ Reglas:
 - confidence: de 0 a 1 qué tan seguro estás de la identificación.
 - Si la imagen no es una carta Pokémon, is_pokemon_card=false y deja los textos vacíos.`;
 
+// Gemini REST response schema (OpenAPI subset). Mirrors detectionSchema.
+const GEMINI_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    is_pokemon_card: { type: "BOOLEAN" },
+    name_en: { type: "STRING" },
+    name_printed: { type: "STRING", nullable: true },
+    number: { type: "STRING", nullable: true },
+    set_total: { type: "STRING", nullable: true },
+    set_name: { type: "STRING", nullable: true },
+    set_code: { type: "STRING", nullable: true },
+    language: { type: "STRING" },
+    rarity: { type: "STRING", nullable: true },
+    foil: { type: "STRING", nullable: true },
+    hp: { type: "INTEGER", nullable: true },
+    illustrator: { type: "STRING", nullable: true },
+    confidence: { type: "NUMBER" },
+  },
+  required: ["is_pokemon_card", "name_en", "language", "confidence"],
+} as const;
+
+const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+
+class GeminiError extends Error {
+  constructor(
+    message: string,
+    public statusCode: number,
+  ) {
+    super(message);
+  }
+}
+
+function parseDetection(text: string): Detection {
+  const tryParse = (raw: string) => {
+    try {
+      const parsed = detectionSchema.safeParse(JSON.parse(raw));
+      return parsed.success ? parsed.data : null;
+    } catch {
+      return null;
+    }
+  };
+  const direct = tryParse(text);
+  if (direct) return direct;
+  const match = text.match(/\{[\s\S]*\}/);
+  const fallback = match ? tryParse(match[0]) : null;
+  if (fallback) return fallback;
+  throw new GeminiError("INVALID_AI_RESPONSE", 502);
+}
+
 export async function detectCard(imageDataUrl: string): Promise<Detection> {
   const m = imageDataUrl.match(/^data:(image\/[a-z+]+);base64,(.+)$/);
   if (!m) throw new Error("INVALID_IMAGE");
   const [, mediaType, base64] = m as unknown as [string, string, string];
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) throw new Error("AI_NOT_CONFIGURED");
-  const provider = createLovableAiGatewayProvider(apiKey, undefined, { baseURL: "https://ai.gateway.lovable.dev/v1" });
-  const result = streamText({
-    model: provider("google/gemini-2.5-flash"),
-    system: SYSTEM,
-    maxRetries: 0,
-    output: Output.object({ schema: detectionSchema }),
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "text", text: "Identifica esta carta Pokémon y devuelve los datos solicitados." },
-          { type: "file", mediaType, data: { type: "data", data: base64 } },
-        ],
+  // Any key format is accepted (classic "AIza…" or service-account "AQ." keys); no prefix checks.
+  const apiKey = process.env["GEMINI_API_KEY"]?.trim();
+  if (!apiKey) throw new GeminiError("AI_NOT_CONFIGURED", 503);
+
+  const res = await fetch(GEMINI_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: "Identifica esta carta Pokémon y devuelve los datos solicitados." },
+            { inlineData: { mimeType: mediaType, data: base64 } },
+          ],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: GEMINI_RESPONSE_SCHEMA,
+        temperature: 0.1,
       },
-    ],
+    }),
   });
-  try {
-    return await result.output;
-  } catch (error) {
-    if (NoObjectGeneratedError.isInstance(error) && error.text) {
-      const match = error.text.match(/\{[\s\S]*\}/);
-      if (match) {
-        const parsed = detectionSchema.safeParse(JSON.parse(match[0]));
-        if (parsed.success) return parsed.data;
-      }
-    }
-    throw error;
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    console.error(`Gemini API error ${res.status}: ${body.slice(0, 500)}`);
+    throw new GeminiError(`GEMINI_HTTP_${res.status}`, res.status);
   }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json: any = await res.json();
+  const parts: Array<{ text?: string; thought?: boolean }> = json?.candidates?.[0]?.content?.parts ?? [];
+  const text = parts
+    .filter((p) => !p.thought && typeof p.text === "string")
+    .map((p) => p.text)
+    .join("");
+  if (!text) {
+    console.error("Gemini returned no text", json?.promptFeedback ?? json?.candidates?.[0]?.finishReason);
+    throw new GeminiError("EMPTY_AI_RESPONSE", 502);
+  }
+  return parseDetection(text);
 }
 
 const normNum = (s: string | null | undefined) => (s ?? "").trim().toUpperCase().replace(/^0+(?=\w)/, "");

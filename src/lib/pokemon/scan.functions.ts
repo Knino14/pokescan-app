@@ -15,23 +15,14 @@ export const scanCard = createServerFn({ method: "POST" })
   .validator((input: { image: string }) => inputSchema.parse(input))
   .handler(async ({ data }): Promise<ScanResult> => {
     const { detectCard, matchCard } = await import("./scan.server");
+    const { geminiErrorMessage } = await import("@/lib/ai/gemini.server");
     const empty: ScanResult["detected"] = { name: "", number: null, setName: null, rarity: null, foil: null };
     let detection;
     try {
       detection = await detectCard(data.image);
     } catch (err) {
       console.error("scan detect failed", err);
-      const status = (err as { statusCode?: number })?.statusCode;
-      const msg =
-        status === 429
-          ? "Demasiados escaneos seguidos o se agotó la cuota de Gemini. Espera unos segundos e inténtalo de nuevo."
-          : status === 503 && (err as Error).message === "AI_NOT_CONFIGURED"
-            ? "Falta configurar la clave de Gemini (GEMINI_API_KEY)."
-            : status === 401 || status === 403
-              ? "La clave de Gemini no es válida o no tiene permiso para usar el modelo."
-              : status === 500 || status === 503
-                ? "Gemini está saturado en este momento. Inténtalo de nuevo en unos segundos."
-                : "No pudimos analizar la imagen. Intenta con mejor luz y la carta centrada.";
+      const msg = geminiErrorMessage(err, "No pudimos analizar la imagen. Intenta con mejor luz y la carta centrada.");
       return { card: null, language: "EN", confidence: 0, detected: empty, error: msg };
     }
 
@@ -50,15 +41,21 @@ export const scanCard = createServerFn({ method: "POST" })
     const { card, language } = await matchCard(detection);
     const confidence = Math.max(0, Math.min(1, detection.confidence));
 
+    let comparison: ScanResult["comparison"] = null;
     if (card) {
-      try {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        await supabaseAdmin
-          .from("cards_cache")
-          .upsert({ id: card.id, locale: card.locale, data: card as never, updated_at: new Date().toISOString() });
-      } catch (err) {
-        console.error("cache write failed", err);
-      }
+      const { buildComparison } = await import("./prices.server");
+      // Cache write and cross-language prices run in parallel.
+      const [, comp] = await Promise.allSettled([
+        (async () => {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { error } = await supabaseAdmin
+            .from("cards_cache")
+            .upsert({ id: card.id, locale: card.locale, data: card as never, updated_at: new Date().toISOString() });
+          if (error) console.error("cache write failed", error.message);
+        })(),
+        buildComparison(card),
+      ]);
+      comparison = comp.status === "fulfilled" ? comp.value : null;
     }
 
     return {
@@ -66,6 +63,7 @@ export const scanCard = createServerFn({ method: "POST" })
       language,
       confidence,
       detected,
+      comparison,
       error: card ? null : `Detectamos “${detected.name}”, pero no encontramos la carta exacta en el catálogo.`,
     };
   });

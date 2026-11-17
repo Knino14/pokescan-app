@@ -35,5 +35,6 @@ use the editor.
 - All card data is normalized to `CardSummary` (`src/lib/pokemon/types.ts`) and stored as a JSON snapshot in `scans` / `collection_cards`, so history renders without re-fetching.
 - Price math (source fallback, currency conversion) lives only in `src/lib/pokemon/pricing.ts` and is covered by `pricing.test.ts`.
 - `useLibrary()` is the single data API for history/binders: guest mode uses localStorage with demo seed, signed-in mode uses the database with RLS; UI must not branch on mode for CRUD.
-- AI recognition runs only in the authenticated `scanCard` server function, calling Google's Gemini REST API directly with the user's `GEMINI_API_KEY` (user's choice; no key-prefix validation since service-account keys start with `AQ.`); guests get a simulated demo scan to avoid unauthenticated AI spend.
+- All AI calls (card recognition in `scanCard`, deck advice in `recommendDeckFn`) go through `src/lib/ai/gemini.server.ts`, calling Google's Gemini REST API directly with the user's `GEMINI_API_KEY` (user's choice; no key-prefix validation since service-account keys start with `AQ.`); both require sign-in, guests get a simulated demo scan / sign-in prompt to avoid unauthenticated AI spend.
+- Deck legality (60 cards, 4-copy limit, owned-copies cap) is computed in `src/lib/pokemon/deck.ts` (tested in `deck.test.ts`), never trusted from the AI output.
 - PWA is manifest-only (no service worker) — installable, not offline.

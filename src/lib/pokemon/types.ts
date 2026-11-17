@@ -73,6 +73,8 @@ export interface ScanResult {
   confidence: number;
   detected: { name: string; number: string | null; setName: string | null; rarity: string | null; foil: string | null };
   error: string | null;
+  /** EN/ES/JP price rows fetched alongside the match, so the detail view opens without another request. */
+  comparison?: PriceComparison | null;
 }
 
 export interface SavedCard {

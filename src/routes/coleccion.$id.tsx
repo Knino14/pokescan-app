@@ -7,6 +7,7 @@ import { useMoney } from "@/lib/app/money";
 import { useCardDetail } from "@/components/app/card-detail";
 import { CardThumb } from "@/components/app/card-thumb";
 import { PageHeader } from "@/components/app/page-header";
+import { DeckBuilderButton } from "@/components/app/deck-builder";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -95,6 +96,12 @@ function BinderPage() {
           </DropdownMenu>
         }
       />
+
+      {binder.cards.length > 0 && (
+        <div className="px-5 pb-4">
+          <DeckBuilderButton entries={binder.cards} sourceLabel={`Colección: ${binder.name}`} className="w-full" />
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-4 px-5 sm:grid-cols-3">
         {binder.cards.map((c) => (

@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EscanerRouteImport } from './routes/escaner'
 import { Route as IlustradorNameRouteImport } from './routes/ilustrador.$name'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EscanerRoute = EscanerRouteImport.update({
+  id: '/escaner',
+  path: '/escaner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IlustradorNameRoute = IlustradorNameRouteImport.update({
@@ -25,27 +31,31 @@ const IlustradorNameRoute = IlustradorNameRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/escaner': typeof EscanerRoute
   '/ilustrador/$name': typeof IlustradorNameRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/escaner': typeof EscanerRoute
   '/ilustrador/$name': typeof IlustradorNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/escaner': typeof EscanerRoute
   '/ilustrador/$name': typeof IlustradorNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/ilustrador/$name'
+  fullPaths: '/' | '/escaner' | '/ilustrador/$name'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ilustrador/$name'
-  id: '__root__' | '/' | '/ilustrador/$name'
+  to: '/' | '/escaner' | '/ilustrador/$name'
+  id: '__root__' | '/' | '/escaner' | '/ilustrador/$name'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EscanerRoute: typeof EscanerRoute
   IlustradorNameRoute: typeof IlustradorNameRoute
 }
 
@@ -56,6 +66,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/escaner': {
+      id: '/escaner'
+      path: '/escaner'
+      fullPath: '/escaner'
+      preLoaderRoute: typeof EscanerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ilustrador/$name': {
@@ -70,6 +87,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EscanerRoute: EscanerRoute,
   IlustradorNameRoute: IlustradorNameRoute,
 }
 export const routeTree = rootRouteImport

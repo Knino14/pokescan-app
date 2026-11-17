@@ -1,0 +1,66 @@
+import { cn } from "@/lib/utils";
+import { cardImage } from "@/lib/pokemon/labels";
+import { LangBadge, typeVar } from "./badges";
+import type { CardSummary, LangCode } from "@/lib/pokemon/types";
+import { useMoney } from "@/lib/app/money";
+import { Pokeball } from "./pokeball";
+
+export function CardArt({ image, name, className, quality = "low" }: { image: string | null; name: string; className?: string; quality?: "low" | "high" }) {
+  const src = cardImage(image, quality);
+  return (
+    <div className={cn("relative aspect-[63/88] overflow-hidden rounded-[4.5%/3.3%] bg-muted", className)}>
+      {src ? (
+        <img src={src} alt={name} loading="lazy" className="h-full w-full object-cover" draggable={false} />
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-3 text-center">
+          <Pokeball className="size-10 opacity-60" />
+          <span className="text-xs text-muted-foreground">{name}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CardThumb({
+  card,
+  language,
+  onClick,
+  className,
+  showPrice = true,
+}: {
+  card: CardSummary;
+  language?: LangCode;
+  onClick?: () => void;
+  className?: string;
+  showPrice?: boolean;
+}) {
+  const { fmtCard } = useMoney();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={typeVar(card.types[0])}
+      className={cn(
+        "group relative block w-full text-left transition-transform duration-300 active:scale-[0.97] hover:-translate-y-1",
+        className,
+      )}
+    >
+      <div className="relative rounded-2xl p-1.5 glass specular transition-shadow group-hover:energy-glow">
+        <CardArt image={card.image} name={card.name} />
+        {language && <LangBadge lang={language} className="absolute left-3 top-3" />}
+        {showPrice && (
+          <span className="glass-strong tabular absolute bottom-3 right-3 rounded-full px-2.5 py-1 text-[11px] font-bold text-foreground">
+            {fmtCard(card)}
+          </span>
+        )}
+      </div>
+      <div className="mt-2 px-1">
+        <p className="truncate text-sm font-semibold">{card.name}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {card.setName} · {card.number}
+          {card.setTotal ? `/${card.setTotal}` : ""}
+        </p>
+      </div>
+    </button>
+  );
+}

@@ -1,0 +1,91 @@
+export type Locale = "en" | "ja";
+
+export type LangCode = "EN" | "JP" | "ES" | "FR" | "DE" | "IT" | "PT" | "KO" | "ZH";
+
+export type Currency = "MXN" | "USD" | "EUR" | "JPY";
+
+export type PriceSource = "tcgplayer" | "cardmarket";
+
+/** Units of each currency per 1 USD. */
+export type Rates = Record<Currency, number>;
+
+/** Normalized card snapshot stored in history/collections. */
+export interface CardSummary {
+  id: string;
+  locale: Locale;
+  name: string;
+  /** Base asset URL without quality suffix. */
+  image: string | null;
+  setId: string;
+  setName: string;
+  setLogo: string | null;
+  number: string;
+  setTotal: number | null;
+  rarity: string | null;
+  types: string[];
+  illustrator: string | null;
+  hp: number | null;
+  category: string | null;
+  dexId: number | null;
+  /** TCGplayer market price (USD). */
+  priceUsd: number | null;
+  /** Cardmarket trend price (EUR). */
+  priceEur: number | null;
+}
+
+export interface SetSummary {
+  id: string;
+  name: string;
+  logo: string | null;
+  symbol: string | null;
+  total: number | null;
+  official: number | null;
+}
+
+export interface ArtistFeature {
+  name: string;
+  query: string;
+  cover: CardSummary | null;
+}
+
+export interface HomeFeed {
+  sets: SetSummary[];
+  trending: CardSummary[];
+  artists: ArtistFeature[];
+}
+
+export interface PriceRow {
+  lang: LangCode;
+  source: "TCGplayer" | "Cardmarket";
+  amount: number | null;
+  unit: "USD" | "EUR";
+  localName: string | null;
+  cardId: string | null;
+}
+
+export interface PriceComparison {
+  rows: PriceRow[];
+}
+
+export interface ScanResult {
+  card: CardSummary | null;
+  language: LangCode;
+  confidence: number;
+  detected: { name: string; number: string | null; setName: string | null; rarity: string | null; foil: string | null };
+  error: string | null;
+}
+
+export interface SavedCard {
+  id: string;
+  cardId: string;
+  card: CardSummary;
+  language: LangCode;
+  createdAt: string;
+}
+
+export interface Binder {
+  id: string;
+  name: string;
+  createdAt: string;
+  cards: SavedCard[];
+}

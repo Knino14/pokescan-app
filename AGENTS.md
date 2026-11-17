@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Card catalog and prices come from TCGdex (api.tcgdex.net) via server-only helpers in `src/lib/pokemon/tcgdex.server.ts`; pokemontcg.io was unreachable and TCGdex also covers Japanese/Spanish prints.
+- All card data is normalized to `CardSummary` (`src/lib/pokemon/types.ts`) and stored as a JSON snapshot in `scans` / `collection_cards`, so history renders without re-fetching.
+- Price math (source fallback, currency conversion) lives only in `src/lib/pokemon/pricing.ts` and is covered by `pricing.test.ts`.
+- `useLibrary()` is the single data API for history/binders: guest mode uses localStorage with demo seed, signed-in mode uses the database with RLS; UI must not branch on mode for CRUD.
+- AI recognition runs only in the authenticated `scanCard` server function (Lovable AI Gateway); guests get a simulated demo scan to avoid unauthenticated AI spend.
+- PWA is manifest-only (no service worker) — installable, not offline.

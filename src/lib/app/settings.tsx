@@ -28,7 +28,15 @@ interface SettingsState {
 
 const SettingsContext = createContext<SettingsState | null>(null);
 
-function sanitize(raw: Partial<Record<string, unknown>> | null | undefined): Settings {
+interface RawSettings {
+  theme?: unknown;
+  currency?: unknown;
+  priceSource?: unknown;
+  price_source?: unknown;
+  trainer_name?: unknown;
+}
+
+function sanitize(raw: RawSettings | null | undefined): Settings {
   const theme = raw?.theme === "light" ? "light" : "dark";
   const currency = (["MXN", "USD", "EUR", "JPY"] as const).includes(raw?.currency as Currency)
     ? (raw!.currency as Currency)
@@ -101,7 +109,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         /* ignore */
       }
       if (user) {
-        qc.setQueryData(["cloud", "profile", user.id], (old: Record<string, unknown> | undefined) =>
+        qc.setQueryData(["cloud", "profile", user.id], (old: RawSettings | undefined) =>
           old
             ? {
                 ...old,

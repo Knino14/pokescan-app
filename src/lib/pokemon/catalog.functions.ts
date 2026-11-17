@@ -140,7 +140,7 @@ export const getRates = createServerFn({ method: "GET" }).handler(async (): Prom
     const res = await fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(6000) });
     if (!res.ok) throw new Error(String(res.status));
     const json = (await res.json()) as { rates?: Record<string, number>; time_last_update_utc?: string };
-    const r = json.rates ?? {};
+    const r = (json.rates ?? {}) as Partial<Record<"MXN" | "EUR" | "JPY", number>>;
     if (!r.MXN || !r.EUR || !r.JPY) throw new Error("missing rates");
     return { rates: { USD: 1, MXN: r.MXN, EUR: r.EUR, JPY: r.JPY }, live: true, updated: json.time_last_update_utc ?? null };
   } catch (err) {

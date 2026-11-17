@@ -99,7 +99,7 @@ async function searchLocale(locale: "en" | "ja", name: string, d: Detection): Pr
   );
   if (!full.length) return null;
   full.sort((a, b) => score(b, d) - score(a, d));
-  return full[0];
+  return full[0] ?? null;
 }
 
 export async function matchCard(d: Detection): Promise<{ card: CardSummary | null; language: LangCode }> {

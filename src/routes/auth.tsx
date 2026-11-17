@@ -52,7 +52,7 @@ function AuthPage() {
     try {
       if (mode === "signup") {
         const parsed = signUpSchema.safeParse({ trainer, email, password });
-        if (!parsed.success) return void toast.error(parsed.error.issues[0].message);
+        if (!parsed.success) return void toast.error(parsed.error.issues[0]?.message ?? "Revisa los datos");
         const { data, error } = await supabase.auth.signUp({
           email: parsed.data.email,
           password: parsed.data.password,
@@ -62,7 +62,7 @@ function AuthPage() {
         if (!data.session) setSent(true);
       } else {
         const parsed = signInSchema.safeParse({ email, password });
-        if (!parsed.success) return void toast.error(parsed.error.issues[0].message);
+        if (!parsed.success) return void toast.error(parsed.error.issues[0]?.message ?? "Revisa los datos");
         const { error } = await supabase.auth.signInWithPassword(parsed.data);
         if (error) return void toast.error(error.message.includes("confirm") ? "Confirma tu correo antes de entrar." : "Correo o contraseña incorrectos.");
         toast.success("¡Bienvenido de vuelta, entrenador!");

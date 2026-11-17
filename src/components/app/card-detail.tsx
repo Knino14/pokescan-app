@@ -52,7 +52,11 @@ export function CardDetailProvider({ children }: { children: ReactNode }) {
 function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () => void }) {
   const lib = useLibrary();
   const { fmtUsd, cardUsd, currency, source } = useMoney();
-  const cardQ = useQuery({ ...cardQuery(input.id, input.locale), initialData: input.snapshot, initialDataUpdatedAt: 0 });
+  const cardQ = useQuery(
+    input.snapshot
+      ? { ...cardQuery(input.id, input.locale), initialData: input.snapshot, initialDataUpdatedAt: 0 }
+      : cardQuery(input.id, input.locale),
+  );
   const compQ = useQuery(comparisonQuery(input.id, input.locale));
   const { rates } = useMoney();
   const card = cardQ.data ?? input.snapshot ?? null;

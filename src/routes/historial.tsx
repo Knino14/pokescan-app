@@ -7,6 +7,7 @@ import { useMoney } from "@/lib/app/money";
 import { useCardDetail } from "@/components/app/card-detail";
 import { CardThumb } from "@/components/app/card-thumb";
 import { PageHeader } from "@/components/app/page-header";
+import { DeckBuilderButton } from "@/components/app/deck-builder";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -68,6 +69,11 @@ function HistoryPage() {
   return (
     <div>
       <PageHeader eyebrow={lib.mode === "guest" ? "Modo invitado" : "Sincronizado"} title="Historial" />
+      {lib.scans.length > 0 && (
+        <div className="px-5 pb-2">
+          <DeckBuilderButton entries={lib.scans} sourceLabel="Historial" className="w-full" />
+        </div>
+      )}
       <div className="sticky top-0 z-20 space-y-3 px-5 pb-4 pt-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

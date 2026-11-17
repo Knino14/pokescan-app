@@ -68,7 +68,7 @@ export function SelectableTile({
       {children}
       {active && (
         <>
-          <button type="button" aria-label={`Seleccionar ${label}`} onClick={onToggle} className="absolute inset-0 z-10 rounded-2xl" />
+          <button type="button" aria-hidden tabIndex={-1} onClick={onToggle} className="absolute inset-0 z-10 rounded-2xl" />
           <Checkbox
             checked={selected}
             onCheckedChange={onToggle}

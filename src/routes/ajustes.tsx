@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/app/auth";
 import { useSettings } from "@/lib/app/settings";
 import { useLibrary } from "@/lib/app/library";
+import { WallpaperPicker } from "@/components/app/wallpaper";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,6 +78,8 @@ function SettingsPage() {
             <Moon className="size-4 text-muted-foreground" />
           </div>
         </Row>
+        <div className="border-t" />
+        <WallpaperPicker />
         <div className="border-t" />
         <div className="py-4">
           <p className="font-semibold">Moneda de visualización</p>

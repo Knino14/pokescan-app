@@ -12,9 +12,11 @@ export interface Settings {
   theme: Theme;
   currency: Currency;
   priceSource: PriceSource;
+  /** Background wallpaper: card artwork URL (https) or a small uploaded JPEG data URL; null = default aurora. */
+  wallpaper: string | null;
 }
 
-const DEFAULTS: Settings = { theme: "dark", currency: "MXN", priceSource: "tcgplayer" };
+const DEFAULTS: Settings = { theme: "dark", currency: "MXN", priceSource: "tcgplayer", wallpaper: null };
 const LS_KEY = "pkdx-settings";
 
 interface SettingsState {
@@ -34,6 +36,12 @@ interface RawSettings {
   priceSource?: unknown;
   price_source?: unknown;
   trainer_name?: unknown;
+  wallpaper?: unknown;
+}
+
+function cleanWallpaper(v: unknown): string | null {
+  if (typeof v !== "string" || v.length > 400_000) return null;
+  return v.startsWith("https://") || v.startsWith("data:image/") ? v : null;
 }
 
 function sanitize(raw: RawSettings | null | undefined): Settings {
@@ -42,7 +50,7 @@ function sanitize(raw: RawSettings | null | undefined): Settings {
     ? (raw!.currency as Currency)
     : DEFAULTS.currency;
   const priceSource = raw?.priceSource === "cardmarket" || raw?.price_source === "cardmarket" ? "cardmarket" : "tcgplayer";
-  return { theme, currency, priceSource };
+  return { theme, currency, priceSource, wallpaper: cleanWallpaper(raw?.wallpaper) };
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
@@ -87,10 +95,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const mutation = useMutation({
     mutationFn: async (patch: Partial<Settings> & { trainerName?: string }) => {
       if (!user) return;
-      const row: { theme?: string; currency?: string; price_source?: string; trainer_name?: string } = {};
+      const row: { theme?: string; currency?: string; price_source?: string; trainer_name?: string; wallpaper?: string | null } = {};
       if (patch.theme) row.theme = patch.theme;
       if (patch.currency) row.currency = patch.currency;
       if (patch.priceSource) row.price_source = patch.priceSource;
+      if (patch.wallpaper !== undefined) row.wallpaper = patch.wallpaper;
       if (patch.trainerName !== undefined) row.trainer_name = patch.trainerName.trim().slice(0, 40) || "Entrenador";
       const { error } = await supabase.from("profiles").upsert({ id: user.id, ...row });
       if (error) throw error;
@@ -116,6 +125,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                 ...(rest.theme ? { theme: rest.theme } : {}),
                 ...(rest.currency ? { currency: rest.currency } : {}),
                 ...(rest.priceSource ? { price_source: rest.priceSource } : {}),
+                ...(rest.wallpaper !== undefined ? { wallpaper: rest.wallpaper } : {}),
                 ...(patch.trainerName !== undefined ? { trainer_name: patch.trainerName } : {}),
               }
             : old,

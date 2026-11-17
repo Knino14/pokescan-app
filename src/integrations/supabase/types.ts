@@ -106,6 +106,7 @@ export type Database = {
           theme: string
           trainer_name: string
           updated_at: string
+          wallpaper: string | null
         }
         Insert: {
           created_at?: string
@@ -115,6 +116,7 @@ export type Database = {
           theme?: string
           trainer_name?: string
           updated_at?: string
+          wallpaper?: string | null
         }
         Update: {
           created_at?: string
@@ -124,6 +126,7 @@ export type Database = {
           theme?: string
           trainer_name?: string
           updated_at?: string
+          wallpaper?: string | null
         }
         Relationships: []
       }

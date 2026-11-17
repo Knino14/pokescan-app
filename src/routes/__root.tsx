@@ -18,6 +18,7 @@ import { SettingsProvider } from "@/lib/app/settings";
 import { LibraryProvider } from "@/lib/app/library";
 import { CardDetailProvider } from "@/components/app/card-detail";
 import { BottomNav } from "@/components/app/bottom-nav";
+import { WallpaperLayer } from "@/components/app/wallpaper";
 
 const THEME_SCRIPT = `try{var t=localStorage.getItem("pkdx-theme");document.documentElement.classList.toggle("dark",t!=="light");}catch(e){document.documentElement.classList.add("dark");}`;
 
@@ -148,7 +149,8 @@ function RootComponent() {
           <LibraryProvider>
             <CardDetailProvider>
               <div className="aurora min-h-dvh">
-                <main className="mx-auto min-h-dvh max-w-3xl pb-32">
+                <WallpaperLayer />
+                <main className="relative mx-auto min-h-dvh max-w-3xl pb-32">
                   {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
                   <Outlet />
                 </main>

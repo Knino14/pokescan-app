@@ -40,6 +40,22 @@ export interface SetSummary {
   symbol: string | null;
   total: number | null;
   official: number | null;
+  releaseDate: string | null;
+  /** Pinned special expansions (e.g. 30th Anniversary). */
+  featured: boolean;
+}
+
+/** Minimal checklist entry for a set; full details are loaded in batches. */
+export interface SetChecklistCard {
+  id: string;
+  localId: string;
+  name: string;
+  image: string | null;
+}
+
+export interface SetDetail {
+  set: SetSummary & { serieName: string | null };
+  cards: SetChecklistCard[];
 }
 
 export interface ArtistFeature {

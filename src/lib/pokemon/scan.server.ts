@@ -39,6 +39,9 @@ Reglas:
 - Si la imagen no es una carta Pokémon, is_pokemon_card=false y deja los textos vacíos.`;
 
 export async function detectCard(imageDataUrl: string): Promise<Detection> {
+  const m = imageDataUrl.match(/^data:(image\/[a-z+]+);base64,(.+)$/);
+  if (!m) throw new Error("INVALID_IMAGE");
+  const [, mediaType, base64] = m as unknown as [string, string, string];
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new Error("AI_NOT_CONFIGURED");
   const provider = createLovableAiGatewayProvider(apiKey, undefined, { baseURL: "https://ai.gateway.lovable.dev/v1" });
@@ -52,7 +55,7 @@ export async function detectCard(imageDataUrl: string): Promise<Detection> {
         role: "user",
         content: [
           { type: "text", text: "Identifica esta carta Pokémon y devuelve los datos solicitados." },
-          { type: "image", image: imageDataUrl },
+          { type: "file", mediaType, data: { type: "data", data: base64 } },
         ],
       },
     ],

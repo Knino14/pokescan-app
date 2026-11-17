@@ -94,7 +94,7 @@ export function SelectionBar({
   selection: Selection;
   items: BinderItem[];
   visibleIds: string[];
-  excludeBinderId?: string;
+  excludeBinderId?: string | undefined;
   deleteTitle: string;
   deleteDescription: string;
   onDelete: () => Promise<void>;

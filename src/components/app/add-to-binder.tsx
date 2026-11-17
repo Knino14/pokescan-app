@@ -21,8 +21,8 @@ export function BinderPicker({
 }: {
   items: BinderItem[];
   trigger: ReactNode;
-  excludeBinderId?: string;
-  onDone?: () => void;
+  excludeBinderId?: string | undefined;
+  onDone?: (() => void) | undefined;
 }) {
   const lib = useLibrary();
   const [open, setOpen] = useState(false);

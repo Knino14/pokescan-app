@@ -111,7 +111,7 @@ function ExplorerPage() {
             .filter(Boolean)
             .join(" · ")}
         </p>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+        <div className="mt-4 grid grid-cols-[1fr_1fr_1.7fr] gap-2 text-center">
           <Stat label="Oficiales" value={set.official ?? "—"} />
           <Stat label="Total" value={set.total ?? cards.length} />
           <Stat label="Valor del set" value={allLoaded ? fmtUsd(setValue) : "…"} />

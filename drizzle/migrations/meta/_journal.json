@@ -15,6 +15,13 @@
       "when": 1794884690634,
       "tag": "0001_profile_wallpaper",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794884957827,
+      "tag": "0002_cards_cache_server_only",
+      "breakpoints": true
     }
   ]
 }

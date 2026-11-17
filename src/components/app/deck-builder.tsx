@@ -83,7 +83,7 @@ function DeckBuilderBody({ entries, sourceLabel, onClose }: { entries: SavedCard
       <div className="mx-auto max-w-xl px-5 pb-16">
         <div className="pt-safe sticky top-0 z-10 -mx-5 flex items-center justify-between gap-3 bg-background/40 px-5 py-3 backdrop-blur-xl">
           <div className="min-w-0">
-            <DialogPrimitive.Title className="truncate font-display text-base font-bold">Recomendador de Mazos Pokémon TCG</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="font-display text-base font-bold leading-tight">Recomendador de Mazos Pokémon TCG</DialogPrimitive.Title>
             <DialogPrimitive.Description className="truncate text-xs text-muted-foreground">
               {sourceLabel} · {entries.length} cartas analizadas
             </DialogPrimitive.Description>

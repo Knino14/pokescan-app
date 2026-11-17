@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { ArtistFeature, CardSummary, HomeFeed, PriceComparison, PriceRow, Rates, SetSummary } from "./types";
+import type { ArtistFeature, CardSummary, HomeFeed, PriceComparison, Rates, SetSummary } from "./types";
 import { FALLBACK_RATES } from "./pricing";
-import { fetchCard, fetchLatestSets, fetchRawCard, findCounterpart, listCards, normalizeCard } from "./tcgdex.server";
+import { fetchCard, fetchLatestSets, listCards } from "./tcgdex.server";
 
 const TRENDING_IDS = [
   "swsh7-215",
@@ -112,24 +112,8 @@ export const getPriceComparison = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }): Promise<PriceComparison> => {
     try {
-      let en: CardSummary | null = null;
-      let ja: CardSummary | null = null;
-      if (data.locale === "en") {
-        en = await fetchCard(data.id, "en");
-        ja = en ? await findCounterpart(en, "ja") : null;
-      } else {
-        ja = await fetchCard(data.id, "ja");
-        en = ja ? await findCounterpart(ja, "en") : null;
-      }
-      const esRaw = en ? await fetchRawCard(en.id, "es").catch(() => null) : null;
-      const es = esRaw ? normalizeCard(esRaw, "en") : null;
-
-      const rows: PriceRow[] = [
-        { lang: "EN", source: "TCGplayer", amount: en?.priceUsd ?? null, unit: "USD", localName: en?.name ?? null, cardId: en?.id ?? null },
-        { lang: "ES", source: "Cardmarket", amount: es?.priceEur ?? en?.priceEur ?? null, unit: "EUR", localName: es?.name ?? null, cardId: en?.id ?? null },
-        { lang: "JP", source: "Cardmarket", amount: ja?.priceEur ?? null, unit: "EUR", localName: ja?.name ?? null, cardId: ja?.id ?? null },
-      ];
-      return { rows };
+      const { comparisonById } = await import("./prices.server");
+      return await comparisonById(data.id, data.locale);
     } catch {
       return { rows: [] };
     }

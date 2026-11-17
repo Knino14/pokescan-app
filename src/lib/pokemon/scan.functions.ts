@@ -24,10 +24,12 @@ export const scanCard = createServerFn({ method: "POST" })
       const status = (err as { statusCode?: number })?.statusCode;
       const msg =
         status === 429
-          ? "Demasiados escaneos seguidos. Espera unos segundos e inténtalo de nuevo."
-          : status === 402
-            ? "Se agotaron los créditos de IA del proyecto."
-            : "No pudimos analizar la imagen. Intenta con mejor luz y la carta centrada.";
+          ? "Demasiados escaneos seguidos o se agotó la cuota de Gemini. Espera unos segundos e inténtalo de nuevo."
+          : status === 503 && (err as Error).message === "AI_NOT_CONFIGURED"
+            ? "Falta configurar la clave de Gemini (GEMINI_API_KEY)."
+            : status === 401 || status === 403
+              ? "La clave de Gemini no es válida o no tiene permiso para usar el modelo."
+              : "No pudimos analizar la imagen. Intenta con mejor luz y la carta centrada.";
       return { card: null, language: "EN", confidence: 0, detected: empty, error: msg };
     }
 

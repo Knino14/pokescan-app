@@ -101,7 +101,7 @@ function Scanner() {
       if (!user) {
         // Demo mode: simulate recognition with a sample card.
         await new Promise((r) => setTimeout(r, 1400));
-        const id = DEMO_SCAN_IDS[Math.floor(Math.random() * DEMO_SCAN_IDS.length)];
+        const id = DEMO_SCAN_IDS[Math.floor(Math.random() * DEMO_SCAN_IDS.length)] ?? "sv03.5-199";
         const [card] = await getCardsByIds({ data: { ids: [id] } });
         if (!card) throw new Error("demo");
         toast("Modo demo: inicia sesión para reconocer tus cartas reales con IA");

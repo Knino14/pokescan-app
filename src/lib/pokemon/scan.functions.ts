@@ -12,7 +12,7 @@ const inputSchema = z.object({
 
 export const scanCard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { image: string }) => inputSchema.parse(input))
+  .validator((input: { image: string }) => inputSchema.parse(input))
   .handler(async ({ data }): Promise<ScanResult> => {
     const { detectCard, matchCard } = await import("./scan.server");
     const empty: ScanResult["detected"] = { name: "", number: null, setName: null, rarity: null, foil: null };

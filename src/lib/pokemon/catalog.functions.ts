@@ -67,7 +67,7 @@ export const getHomeFeed = createServerFn({ method: "GET" }).handler(async (): P
 });
 
 export const getCard = createServerFn({ method: "GET" })
-  .inputValidator((input: { id: string; locale: "en" | "ja" }) =>
+  .validator((input: { id: string; locale: "en" | "ja" }) =>
     z.object({ id: z.string().min(1).max(60), locale: localeSchema }).parse(input),
   )
   .handler(async ({ data }): Promise<CardSummary | null> => {
@@ -81,7 +81,7 @@ export const getCard = createServerFn({ method: "GET" })
   });
 
 export const getCardsByIds = createServerFn({ method: "GET" })
-  .inputValidator((input: { ids: string[] }) =>
+  .validator((input: { ids: string[] }) =>
     z.object({ ids: z.array(z.string().min(1).max(60)).max(20) }).parse(input),
   )
   .handler(async ({ data }): Promise<CardSummary[]> => {
@@ -90,7 +90,7 @@ export const getCardsByIds = createServerFn({ method: "GET" })
   });
 
 export const getArtistCards = createServerFn({ method: "GET" })
-  .inputValidator((input: { name: string }) => z.object({ name: z.string().trim().min(2).max(60) }).parse(input))
+  .validator((input: { name: string }) => z.object({ name: z.string().trim().min(2).max(60) }).parse(input))
   .handler(async ({ data }) => {
     try {
       const list = await listCards("en", { illustrator: data.name, "pagination:itemsPerPage": "120" });
@@ -107,7 +107,7 @@ export const getArtistCards = createServerFn({ method: "GET" })
   });
 
 export const getPriceComparison = createServerFn({ method: "GET" })
-  .inputValidator((input: { id: string; locale: "en" | "ja" }) =>
+  .validator((input: { id: string; locale: "en" | "ja" }) =>
     z.object({ id: z.string().min(1).max(60), locale: localeSchema }).parse(input),
   )
   .handler(async ({ data }): Promise<PriceComparison> => {

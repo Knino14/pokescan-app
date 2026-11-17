@@ -2,7 +2,8 @@ import type { CardSummary, Locale, SetSummary } from "./types";
 
 const BASE = "https://api.tcgdex.net/v2";
 
-type Raw = Record<string, any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Raw = any;
 
 export async function tcgdex<T = Raw>(path: string, params?: Record<string, string>): Promise<T | null> {
   const url = new URL(`${BASE}/${path}`);

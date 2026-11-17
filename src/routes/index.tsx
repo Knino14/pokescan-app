@@ -8,6 +8,8 @@ import { useCardDetail } from "@/components/app/card-detail";
 import { CardArt, CardThumb } from "@/components/app/card-thumb";
 import { SectionTitle } from "@/components/app/page-header";
 import { Pokeball } from "@/components/app/pokeball";
+import { SetLogo } from "@/components/app/set-logo";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -75,15 +77,26 @@ function Home() {
         <SectionTitle title="Nuevas Expansiones" hint={`${data.sets.length} sets`} />
         <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto px-5 pb-2">
           {data.sets.map((s) => (
-            <div key={s.id} className="glass specular flex h-32 w-52 shrink-0 snap-start flex-col justify-between rounded-3xl p-4">
+            <Link
+              key={s.id}
+              to="/expansion/$id"
+              params={{ id: s.id }}
+              className={cn(
+                "glass specular relative flex h-32 w-52 shrink-0 snap-start flex-col justify-between rounded-3xl p-4 transition-transform active:scale-[0.97] hover:-translate-y-0.5",
+                s.featured && "ring-1 ring-gold/60",
+              )}
+            >
+              {s.featured && (
+                <span className="absolute right-3 top-3 rounded-full bg-gold px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-background">Especial</span>
+              )}
               <div className="flex h-16 items-center justify-center">
-                {s.logo ? <img src={s.logo} alt={s.name} loading="lazy" className="max-h-16 max-w-full object-contain drop-shadow-lg" /> : null}
+                <SetLogo set={s} />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate text-sm font-semibold">{s.name}</p>
                 {s.total && <span className="shrink-0 text-xs text-muted-foreground">{s.total} cartas</span>}
               </div>
-            </div>
+            </Link>
           ))}
           {data.sets.length === 0 && <p className="text-sm text-muted-foreground">No pudimos cargar las expansiones.</p>}
         </div>

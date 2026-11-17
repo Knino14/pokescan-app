@@ -34,6 +34,10 @@ export interface Library {
   deleteBinder: (id: string) => Promise<void>;
   addToBinder: (binderId: string, card: CardSummary, language: LangCode) => Promise<void>;
   removeFromBinder: (binderId: string, entryId: string) => Promise<void>;
+  /** Batch versions used by multi-select. */
+  removeScans: (ids: string[]) => Promise<void>;
+  addManyToBinder: (binderId: string, items: { card: CardSummary; language: LangCode }[]) => Promise<void>;
+  removeManyFromBinder: (binderId: string, entryIds: string[]) => Promise<void>;
   resetDemo: () => Promise<void>;
 }
 
@@ -199,6 +203,26 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           if (error) throw error;
           await refresh();
         },
+        removeScans: async (ids) => {
+          if (!ids.length) return;
+          const { error } = await supabase.from("scans").delete().in("id", ids);
+          if (error) throw error;
+          await refresh();
+        },
+        addManyToBinder: async (binderId, items) => {
+          if (!items.length) return;
+          const { error } = await supabase.from("collection_cards").insert(
+            items.map(({ card, language }) => ({ user_id: user.id, collection_id: binderId, card_id: card.id, card: card as never, language })),
+          );
+          if (error) throw error;
+          await refresh();
+        },
+        removeManyFromBinder: async (_binderId, entryIds) => {
+          if (!entryIds.length) return;
+          const { error } = await supabase.from("collection_cards").delete().in("id", entryIds);
+          if (error) throw error;
+          await refresh();
+        },
         resetDemo: async () => {},
       };
     }
@@ -230,6 +254,31 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           ...g,
           binders: g.binders.map((b) => (b.id === binderId ? { ...b, cards: b.cards.filter((c) => c.id !== entryId) } : b)),
         })),
+      removeScans: async (ids) => {
+        const drop = new Set(ids);
+        writeGuest((g) => ({ ...g, scans: g.scans.filter((s) => !drop.has(s.id)) }));
+      },
+      addManyToBinder: async (binderId, items) => {
+        const t = Date.now();
+        const entries: SavedCard[] = items.map(({ card, language }, i) => ({
+          id: uid(),
+          cardId: card.id,
+          card,
+          language,
+          createdAt: new Date(t - i).toISOString(),
+        }));
+        writeGuest((g) => ({
+          ...g,
+          binders: g.binders.map((b) => (b.id === binderId ? { ...b, cards: [...entries, ...b.cards] } : b)),
+        }));
+      },
+      removeManyFromBinder: async (binderId, entryIds) => {
+        const drop = new Set(entryIds);
+        writeGuest((g) => ({
+          ...g,
+          binders: g.binders.map((b) => (b.id === binderId ? { ...b, cards: b.cards.filter((c) => !drop.has(c.id)) } : b)),
+        }));
+      },
       resetDemo: async () => {
         const demo = await buildDemo();
         writeGuest(() => demo);

@@ -57,7 +57,8 @@ const GEMINI_RESPONSE_SCHEMA = {
   required: ["is_pokemon_card", "name_en", "language", "confidence"],
 } as const;
 
-const GEMINI_MODEL = "gemini-2.5-flash";
+// gemini-2.5-flash is closed to new Google accounts (404), so use its successor.
+const GEMINI_MODEL = "gemini-3.8-flash";
 const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 class GeminiError extends Error {

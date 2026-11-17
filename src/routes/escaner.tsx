@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { CameraOff, ImageUp, Loader2, ScanLine, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { scanCard } from "@/lib/pokemon/scan.functions";
 import { getCardsByIds } from "@/lib/pokemon/catalog.functions";
 import { useAuth } from "@/lib/app/auth";
+import { comparisonQuery } from "@/lib/app/queries";
 import { useCardDetail } from "@/components/app/card-detail";
 import { Pokeball } from "@/components/app/pokeball";
 import { cn } from "@/lib/utils";
@@ -27,15 +29,20 @@ export const Route = createFileRoute("/escaner")({
 const DEMO_SCAN_IDS = ["sv03.5-199", "swsh7-215", "sv08-238", "swsh11-186", "sv06-214"];
 type CamState = "starting" | "live" | "denied" | "unsupported";
 
-async function downscale(source: CanvasImageSource, w: number, h: number, max = 1280): Promise<string> {
-  const scale = Math.min(1, max / Math.max(w, h));
+/** Resize to at most 800px wide and JPEG 0.75: small enough to upload instantly, sharp enough for card text. */
+const MAX_WIDTH = 800;
+const JPEG_QUALITY = 0.75;
+
+function downscale(source: CanvasImageSource, w: number, h: number): string {
+  const scale = Math.min(1, MAX_WIDTH / w);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas");
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.85);
+  return canvas.toDataURL("image/jpeg", JPEG_QUALITY);
 }
 
 async function fileToDataUrl(file: File): Promise<string> {
@@ -44,7 +51,7 @@ async function fileToDataUrl(file: File): Promise<string> {
     const img = new Image();
     img.src = url;
     await img.decode();
-    return await downscale(img, img.naturalWidth, img.naturalHeight);
+    return downscale(img, img.naturalWidth, img.naturalHeight);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -54,6 +61,7 @@ function Scanner() {
   const { user } = useAuth();
   const { openCard } = useCardDetail();
   const scan = useServerFn(scanCard);
+  const queryClient = useQueryClient();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -110,6 +118,9 @@ function Scanner() {
       }
       const res = await scan({ data: { image } });
       if (res.card) {
+        if (res.comparison?.rows.length) {
+          queryClient.setQueryData(comparisonQuery(res.card.id, res.card.locale).queryKey, res.comparison);
+        }
         openCard({
           id: res.card.id,
           locale: res.card.locale,
@@ -134,7 +145,7 @@ function Scanner() {
       fileRef.current?.click();
       return;
     }
-    const image = await downscale(v, v.videoWidth, v.videoHeight);
+    const image = downscale(v, v.videoWidth, v.videoHeight);
     runScan(image);
   };
 

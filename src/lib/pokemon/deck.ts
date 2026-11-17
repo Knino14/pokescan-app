@@ -1,0 +1,105 @@
+// Pure deck-building rules shared by the AI deck recommender (server) and its tests.
+import type { CardSummary, SavedCard } from "./types";
+
+/** Official Pokémon TCG constructed deck size. */
+export const DECK_SIZE = 60;
+/** Max copies of a card with the same name, except Basic Energy. */
+export const MAX_COPIES = 4;
+
+export type DeckCategory = "Pokemon" | "Trainer" | "Energy";
+
+export interface OwnedCard {
+  id: string;
+  name: string;
+  category: DeckCategory;
+  basicEnergy: boolean;
+  count: number;
+  image: string | null;
+}
+
+export interface DeckPick {
+  cardId: string;
+  quantity: number;
+  note?: string | null;
+}
+
+export interface DeckLine {
+  cardId: string;
+  name: string;
+  image: string | null;
+  category: DeckCategory;
+  quantity: number;
+  note: string | null;
+}
+
+export interface OwnedDeck {
+  lines: DeckLine[];
+  /** Cards from the user's own collection that fit in the suggested deck. */
+  have: number;
+  /** Cards still needed to reach 60. */
+  missing: number;
+  viable: boolean;
+}
+
+const BASIC_ENERGY = /^(basic\s+)?(grass|fire|water|lightning|psychic|fighting|darkness|metal|fairy)\s+energy$/i;
+
+export function isBasicEnergy(name: string, category: string | null | undefined, energyType?: string | null): boolean {
+  if (category !== "Energy") return false;
+  if (energyType && /^(basic|normal)$/i.test(energyType)) return true;
+  return BASIC_ENERGY.test(name.trim());
+}
+
+export function toCategory(category: string | null | undefined): DeckCategory {
+  return category === "Trainer" ? "Trainer" : category === "Energy" ? "Energy" : "Pokemon";
+}
+
+/** Collapses saved entries (history or binder) into unique cards with how many copies the user owns. */
+export function countOwned(saved: Pick<SavedCard, "cardId" | "card">[]): { card: CardSummary; count: number }[] {
+  const map = new Map<string, { card: CardSummary; count: number }>();
+  for (const s of saved) {
+    const key = `${s.card.locale}:${s.cardId}`;
+    const hit = map.get(key);
+    if (hit) hit.count += 1;
+    else map.set(key, { card: s.card, count: 1 });
+  }
+  return [...map.values()];
+}
+
+/**
+ * Turns AI picks into a legal deck made only of owned cards:
+ * never more copies than owned, max 4 per card name (Basic Energy exempt), max 60 total.
+ */
+export function buildOwnedDeck(owned: OwnedCard[], picks: DeckPick[]): OwnedDeck {
+  const byId = new Map(owned.map((c) => [c.id, c]));
+  const used = new Map<string, number>();
+  const perName = new Map<string, number>();
+  const lines = new Map<string, DeckLine>();
+  let total = 0;
+
+  for (const pick of picks) {
+    const card = byId.get(pick.cardId);
+    if (!card) continue;
+    const wanted = Math.max(0, Math.floor(Number(pick.quantity) || 0));
+    const nameKey = card.name.trim().toLowerCase();
+    const ownedLeft = card.count - (used.get(card.id) ?? 0);
+    const nameLeft = card.basicEnergy ? Infinity : MAX_COPIES - (perName.get(nameKey) ?? 0);
+    const qty = Math.min(wanted, ownedLeft, nameLeft, DECK_SIZE - total);
+    if (qty <= 0) continue;
+    used.set(card.id, (used.get(card.id) ?? 0) + qty);
+    perName.set(nameKey, (perName.get(nameKey) ?? 0) + qty);
+    total += qty;
+    const line = lines.get(card.id);
+    if (line) line.quantity += qty;
+    else
+      lines.set(card.id, {
+        cardId: card.id,
+        name: card.name,
+        image: card.image,
+        category: card.category,
+        quantity: qty,
+        note: pick.note?.trim() || null,
+      });
+  }
+
+  return { lines: [...lines.values()], have: total, missing: DECK_SIZE - total, viable: total === DECK_SIZE };
+}

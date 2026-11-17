@@ -87,7 +87,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const mutation = useMutation({
     mutationFn: async (patch: Partial<Settings> & { trainerName?: string }) => {
       if (!user) return;
-      const row: Record<string, string> = {};
+      const row: { theme?: string; currency?: string; price_source?: string; trainer_name?: string } = {};
       if (patch.theme) row.theme = patch.theme;
       if (patch.currency) row.currency = patch.currency;
       if (patch.priceSource) row.price_source = patch.priceSource;

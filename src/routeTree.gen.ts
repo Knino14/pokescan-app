@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ColeccionesRouteImport } from './routes/colecciones'
 import { Route as EscanerRouteImport } from './routes/escaner'
+import { Route as HistorialRouteImport } from './routes/historial'
 import { Route as IlustradorNameRouteImport } from './routes/ilustrador.$name'
 
 const IndexRoute = IndexRouteImport.update({
@@ -18,9 +20,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ColeccionesRoute = ColeccionesRouteImport.update({
+  id: '/colecciones',
+  path: '/colecciones',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EscanerRoute = EscanerRouteImport.update({
   id: '/escaner',
   path: '/escaner',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistorialRoute = HistorialRouteImport.update({
+  id: '/historial',
+  path: '/historial',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IlustradorNameRoute = IlustradorNameRouteImport.update({
@@ -31,31 +43,46 @@ const IlustradorNameRoute = IlustradorNameRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/colecciones': typeof ColeccionesRoute
   '/escaner': typeof EscanerRoute
+  '/historial': typeof HistorialRoute
   '/ilustrador/$name': typeof IlustradorNameRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/colecciones': typeof ColeccionesRoute
   '/escaner': typeof EscanerRoute
+  '/historial': typeof HistorialRoute
   '/ilustrador/$name': typeof IlustradorNameRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/colecciones': typeof ColeccionesRoute
   '/escaner': typeof EscanerRoute
+  '/historial': typeof HistorialRoute
   '/ilustrador/$name': typeof IlustradorNameRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/escaner' | '/ilustrador/$name'
+  fullPaths:
+    '/' | '/colecciones' | '/escaner' | '/historial' | '/ilustrador/$name'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/escaner' | '/ilustrador/$name'
-  id: '__root__' | '/' | '/escaner' | '/ilustrador/$name'
+  to: '/' | '/colecciones' | '/escaner' | '/historial' | '/ilustrador/$name'
+  id:
+    | '__root__'
+    | '/'
+    | '/colecciones'
+    | '/escaner'
+    | '/historial'
+    | '/ilustrador/$name'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ColeccionesRoute: typeof ColeccionesRoute
   EscanerRoute: typeof EscanerRoute
+  HistorialRoute: typeof HistorialRoute
   IlustradorNameRoute: typeof IlustradorNameRoute
 }
 
@@ -68,11 +95,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/colecciones': {
+      id: '/colecciones'
+      path: '/colecciones'
+      fullPath: '/colecciones'
+      preLoaderRoute: typeof ColeccionesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/escaner': {
       id: '/escaner'
       path: '/escaner'
       fullPath: '/escaner'
       preLoaderRoute: typeof EscanerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/historial': {
+      id: '/historial'
+      path: '/historial'
+      fullPath: '/historial'
+      preLoaderRoute: typeof HistorialRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ilustrador/$name': {
@@ -87,7 +128,9 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ColeccionesRoute: ColeccionesRoute,
   EscanerRoute: EscanerRoute,
+  HistorialRoute: HistorialRoute,
   IlustradorNameRoute: IlustradorNameRoute,
 }
 export const routeTree = rootRouteImport

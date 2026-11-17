@@ -86,20 +86,12 @@ function CollectionsPage() {
                   </div>
                 )}
                 {covers.map((c, i) => (
-                  <CardArt
-                    key={c.id}
-                    image={c.card.image}
-                    name={c.card.name}
-                    className="absolute top-0 w-[5.5rem] shadow-xl transition-transform duration-500"
-                    // fan layout
-                  />
-                )).map((el, i) => (
                   <div
-                    key={i}
-                    className="absolute inset-0 transition-transform duration-500 group-hover:translate-x-1"
+                    key={c.id}
+                    className="absolute inset-0 transition-transform duration-500"
                     style={{ transform: `translateX(${i * 10}px) rotate(${(i - 1) * 6}deg)`, zIndex: 3 - i }}
                   >
-                    {el}
+                    <CardArt image={c.card.image} name={c.card.name} className="w-[5.5rem] shadow-xl" />
                   </div>
                 ))}
               </div>

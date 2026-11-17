@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS wallpaper text CHECK (wallpaper IS NULL OR length(wallpaper) <= 400000);

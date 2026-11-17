@@ -8,6 +8,13 @@
       "when": 1794875864813,
       "tag": "0000_pokedex_scanner_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794884690634,
+      "tag": "0001_profile_wallpaper",
+      "breakpoints": true
     }
   ]
 }

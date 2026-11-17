@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CameraOff, ImageUp, Loader2, Sparkles } from "lucide-react";
+import { CameraOff, ImageUp, Loader2, ScanLine, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { scanCard } from "@/lib/pokemon/scan.functions";
 import { getCardsByIds } from "@/lib/pokemon/catalog.functions";
@@ -241,9 +241,11 @@ function Scanner() {
           onClick={capture}
           disabled={busy}
           aria-label="Capturar carta"
-          className="glass-strong grid size-20 place-items-center rounded-full ring-4 ring-scanner/40 transition-transform active:scale-90 disabled:opacity-70"
+          className="grid size-20 place-items-center rounded-full border-4 border-foreground/90 transition-transform active:scale-90 disabled:opacity-70"
         >
-          {busy ? <Loader2 className="size-9 animate-spin text-scanner" /> : <Pokeball className="size-14" />}
+          <span className="grid size-[3.9rem] place-items-center rounded-full bg-scanner shadow-[0_0_30px_-4px_var(--scanner)]">
+            {busy ? <Loader2 className="size-8 animate-spin text-background" /> : <ScanLine className="size-8 text-background" />}
+          </span>
         </button>
         <span className="size-14" aria-hidden />
       </div>

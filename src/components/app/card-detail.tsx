@@ -82,7 +82,7 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   return (
     <div className="aurora min-h-full" style={typeVar(glow)}>
       <div className="mx-auto max-w-xl px-5 pb-16">
-        <div className="pt-safe sticky top-0 z-10 flex items-center justify-between py-3">
+        <div className="pt-safe sticky top-0 z-10 -mx-5 flex items-center justify-between bg-background/40 px-5 py-3 backdrop-blur-xl">
           <DialogPrimitive.Title className="glass rounded-full px-3 py-1.5 text-xs font-semibold">
             {input.scan ? "Resultado del escaneo" : "Detalle de carta"}
           </DialogPrimitive.Title>
@@ -144,51 +144,35 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
 
               <div className="mt-5">
                 <p className="mb-2 text-sm font-semibold">Comparativa por idioma</p>
-                <div className="overflow-hidden rounded-2xl border">
-                  <table className="w-full text-sm">
-                    <thead className="bg-muted text-xs text-muted-foreground">
-                      <tr>
-                        <th className="px-3 py-2 text-left font-semibold">Idioma</th>
-                        <th className="px-3 py-2 text-left font-semibold">Fuente</th>
-                        <th className="px-3 py-2 text-right font-semibold">{currency}</th>
-                        {currency !== "USD" && <th className="px-3 py-2 text-right font-semibold">USD</th>}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {compQ.isLoading &&
-                        [0, 1, 2].map((i) => (
-                          <tr key={i} className="border-t">
-                            <td colSpan={4} className="px-3 py-3">
-                              <Skeleton className="h-4 w-full" />
-                            </td>
-                          </tr>
-                        ))}
-                      {compQ.data?.rows.map((row) => {
-                        const usd = row.amount == null ? null : row.unit === "USD" ? row.amount : eurToUsd(row.amount, rates);
-                        const isCurrent = row.lang === language || (language !== "JP" && language !== "EN" && row.lang === "ES");
-                        return (
-                          <tr key={row.lang} className={isCurrent ? "border-t bg-accent/60" : "border-t"}>
-                            <td className="px-3 py-2.5">
-                              <div className="flex items-center gap-2">
-                                <LangBadge lang={row.lang} />
-                                <span className="truncate text-xs text-muted-foreground">{row.localName ?? LANGUAGES[row.lang]}</span>
-                              </div>
-                            </td>
-                            <td className="px-3 py-2.5 text-xs text-muted-foreground">{row.source}</td>
-                            <td className="tabular px-3 py-2.5 text-right font-semibold">{usd == null ? "No disponible" : fmtUsd(usd)}</td>
-                            {currency !== "USD" && <td className="tabular px-3 py-2.5 text-right text-xs text-muted-foreground">{usd == null ? "—" : fmtUsd(usd, "USD")}</td>}
-                          </tr>
-                        );
-                      })}
-                      {compQ.data && compQ.data.rows.length === 0 && (
-                        <tr className="border-t">
-                          <td colSpan={4} className="px-3 py-3 text-center text-xs text-muted-foreground">
-                            Precios comparativos no disponibles por ahora.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+                <div className="divide-y overflow-hidden rounded-2xl border">
+                  {compQ.isLoading &&
+                    [0, 1, 2].map((i) => (
+                      <div key={i} className="px-3 py-3">
+                        <Skeleton className="h-8 w-full" />
+                      </div>
+                    ))}
+                  {compQ.data?.rows.map((row) => {
+                    const usd = row.amount == null ? null : row.unit === "USD" ? row.amount : eurToUsd(row.amount, rates);
+                    const isCurrent = row.lang === language || (language !== "JP" && language !== "EN" && row.lang === "ES");
+                    return (
+                      <div key={row.lang} className={isCurrent ? "flex items-center gap-3 bg-accent/60 px-3 py-3" : "flex items-center gap-3 px-3 py-3"}>
+                        <LangBadge lang={row.lang} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{row.localName ?? LANGUAGES[row.lang]}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {LANGUAGES[row.lang]} · {row.source}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="tabular text-sm font-bold">{usd == null ? "No disponible" : fmtUsd(usd)}</p>
+                          {currency !== "USD" && usd != null && <p className="tabular text-[11px] text-muted-foreground">{fmtUsd(usd, "USD")}</p>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {compQ.data && compQ.data.rows.length === 0 && (
+                    <p className="px-3 py-3 text-center text-xs text-muted-foreground">Precios comparativos no disponibles por ahora.</p>
+                  )}
                 </div>
                 <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
                   Cardmarket agrupa las impresiones europeas (ES, FR, DE, IT) en un mismo listado. La versión japonesa se busca por Pokémon e ilustrador.

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./auth";
 import { getCardsByIds } from "@/lib/pokemon/catalog.functions";
-import type { Binder, CardSummary, LangCode, SavedCard } from "@/lib/pokemon/types";
+import type { Binder, CardSummary, Deck, DeckEntry, LangCode, SavedCard } from "@/lib/pokemon/types";
 
 const GUEST_KEY = "pkdx-guest-v1";
 const DEMO_HISTORY: { id: string; lang: LangCode }[] = [
@@ -22,6 +22,13 @@ interface GuestData {
   binders: Binder[];
   /** Physical copies owned per card id (missing = 1). */
   owned?: Record<string, number>;
+  decks?: Deck[];
+}
+
+export interface DeckDraft {
+  name: string;
+  cover: string | null;
+  cards: DeckEntry[];
 }
 
 const clampQty = (q: number) => Math.min(99, Math.max(1, Math.round(q)));
@@ -36,7 +43,7 @@ export interface Library {
   setOwned: (cardId: string, quantity: number) => Promise<void>;
   addScan: (card: CardSummary, language: LangCode) => Promise<void>;
   removeScan: (id: string) => Promise<void>;
-  createBinder: (name: string) => Promise<Binder>;
+  createBinder: (name: string, cover?: string | null) => Promise<Binder>;
   renameBinder: (id: string, name: string) => Promise<void>;
   deleteBinder: (id: string) => Promise<void>;
   addToBinder: (binderId: string, card: CardSummary, language: LangCode) => Promise<void>;
@@ -46,6 +53,11 @@ export interface Library {
   addManyToBinder: (binderId: string, items: { card: CardSummary; language: LangCode }[]) => Promise<void>;
   removeManyFromBinder: (binderId: string, entryIds: string[]) => Promise<void>;
   resetDemo: () => Promise<void>;
+  /** Saved 60-card decks (Colecciones → Mazos). */
+  decks: Deck[];
+  createDeck: (draft: DeckDraft) => Promise<Deck>;
+  updateDeck: (id: string, draft: DeckDraft) => Promise<void>;
+  deleteDeck: (id: string) => Promise<void>;
 }
 
 // One context instance across hot module reloads (see settings.tsx).
@@ -55,6 +67,9 @@ const LibraryContext = (g_LibraryContext.__pkdx_LibraryContext ??= createContext
 const uid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const cleanName = (n: string) => n.trim().slice(0, 50) || "Mi colección";
+const cleanDeckName = (n: string) => n.trim().slice(0, 50) || "Mi mazo";
+const cleanDeckCards = (cards: DeckEntry[]) =>
+  cards.filter((c) => c.quantity > 0).map((c) => ({ cardId: c.cardId, card: c.card, language: c.language, quantity: Math.min(60, Math.round(c.quantity)) }));
 
 async function buildDemo(): Promise<GuestData> {
   const ids = Array.from(new Set([...DEMO_HISTORY.map((d) => d.id), ...DEMO_BINDER]));
@@ -145,7 +160,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("collections")
-        .select("id, name, created_at, collection_cards(id, card_id, card, language, created_at)")
+        .select("id, name, cover, created_at, collection_cards(id, card_id, card, language, created_at)")
         .order("created_at", { ascending: true });
       if (error) throw error;
       return (data ?? []).map(
@@ -153,9 +168,32 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           id: c.id,
           name: c.name,
           createdAt: c.created_at,
+          cover: c.cover ?? null,
           cards: (c.collection_cards ?? [])
             .map(rowToSaved)
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        }),
+      );
+    },
+  });
+
+  const decksQ = useQuery({
+    queryKey: ["cloud", "decks", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("decks")
+        .select("id, name, cover, cards, created_at, updated_at")
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []).map(
+        (d): Deck => ({
+          id: d.id,
+          name: d.name,
+          cover: d.cover ?? null,
+          createdAt: d.created_at,
+          updatedAt: d.updated_at,
+          cards: Array.isArray(d.cards) ? (d.cards as unknown as DeckEntry[]) : [],
         }),
       );
     },
@@ -204,15 +242,15 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           if (error) throw error;
           await refresh();
         },
-        createBinder: async (name) => {
+        createBinder: async (name, cover) => {
           const { data, error } = await supabase
             .from("collections")
-            .insert({ user_id: user.id, name: cleanName(name) })
-            .select("id, name, created_at")
+            .insert({ user_id: user.id, name: cleanName(name), cover: cover ?? null })
+            .select("id, name, cover, created_at")
             .single();
           if (error) throw error;
           await refresh();
-          return { id: data.id, name: data.name, createdAt: data.created_at, cards: [] };
+          return { id: data.id, name: data.name, createdAt: data.created_at, cover: data.cover ?? null, cards: [] };
         },
         renameBinder: async (id, name) => {
           const { error } = await supabase.from("collections").update({ name: cleanName(name) }).eq("id", id);
@@ -257,6 +295,30 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
           await refresh();
         },
         resetDemo: async () => {},
+        decks: decksQ.data ?? [],
+        createDeck: async (draft) => {
+          const { data, error } = await supabase
+            .from("decks")
+            .insert({ user_id: user.id, name: cleanDeckName(draft.name), cover: draft.cover, cards: cleanDeckCards(draft.cards) as never })
+            .select("id, name, cover, created_at, updated_at")
+            .single();
+          if (error) throw error;
+          await refresh();
+          return { id: data.id, name: data.name, cover: data.cover ?? null, createdAt: data.created_at, updatedAt: data.updated_at, cards: cleanDeckCards(draft.cards) };
+        },
+        updateDeck: async (id, draft) => {
+          const { error } = await supabase
+            .from("decks")
+            .update({ name: cleanDeckName(draft.name), cover: draft.cover, cards: cleanDeckCards(draft.cards) as never })
+            .eq("id", id);
+          if (error) throw error;
+          await refresh();
+        },
+        deleteDeck: async (id) => {
+          const { error } = await supabase.from("decks").delete().eq("id", id);
+          if (error) throw error;
+          await refresh();
+        },
       };
     }
     return {
@@ -270,8 +332,8 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       addScan: async (card, language) =>
         writeGuest((g) => ({ ...g, scans: [{ id: uid(), cardId: card.id, card, language, createdAt: now() }, ...g.scans] })),
       removeScan: async (id) => writeGuest((g) => ({ ...g, scans: g.scans.filter((s) => s.id !== id) })),
-      createBinder: async (name) => {
-        const binder: Binder = { id: uid(), name: cleanName(name), createdAt: now(), cards: [] };
+      createBinder: async (name, cover) => {
+        const binder: Binder = { id: uid(), name: cleanName(name), createdAt: now(), cover: cover ?? null, cards: [] };
         writeGuest((g) => ({ ...g, binders: [...g.binders, binder] }));
         return binder;
       },
@@ -319,8 +381,22 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         const demo = await buildDemo();
         writeGuest(() => demo);
       },
+      decks: guest?.decks ?? [],
+      createDeck: async (draft) => {
+        const deck: Deck = { id: uid(), name: cleanDeckName(draft.name), cover: draft.cover, createdAt: now(), updatedAt: now(), cards: cleanDeckCards(draft.cards) };
+        writeGuest((g) => ({ ...g, decks: [...(g.decks ?? []), deck] }));
+        return deck;
+      },
+      updateDeck: async (id, draft) =>
+        writeGuest((g) => ({
+          ...g,
+          decks: (g.decks ?? []).map((d) =>
+            d.id === id ? { ...d, name: cleanDeckName(draft.name), cover: draft.cover, cards: cleanDeckCards(draft.cards), updatedAt: now() } : d,
+          ),
+        })),
+      deleteDeck: async (id) => writeGuest((g) => ({ ...g, decks: (g.decks ?? []).filter((d) => d.id !== id) })),
     };
-  }, [user, scansQ.isSuccess, scansQ.data, bindersQ.isSuccess, bindersQ.data, ownedQ.data, guest, writeGuest, refresh, qc]);
+  }, [user, scansQ.isSuccess, scansQ.data, bindersQ.isSuccess, bindersQ.data, decksQ.data, ownedQ.data, guest, writeGuest, refresh, qc]);
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;
 }

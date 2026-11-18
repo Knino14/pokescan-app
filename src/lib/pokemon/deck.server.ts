@@ -144,7 +144,7 @@ function describe(c: DeckInputCard, raw: Raw | null): string {
   return bits.join(" | ");
 }
 
-export async function recommendDeck(cards: DeckInputCard[]): Promise<DeckReport> {
+export async function recommendDeck(cards: DeckInputCard[], focus: string[] = []): Promise<DeckReport> {
   // Enrich every unique card with gameplay data (stage, attacks, abilities…) in parallel.
   const raws = await Promise.allSettled(cards.map((c) => fetchRawCard(c.id, c.locale)));
   const rawOf = (i: number): Raw | null => {
@@ -169,7 +169,15 @@ export async function recommendDeck(cards: DeckInputCard[]): Promise<DeckReport>
   const list = cards.map((c, i) => describe(c, rawOf(i))).join("\n");
   const text = await geminiJson({
     system: SYSTEM,
-    parts: [{ text: `Cartas del usuario (${cards.reduce((n, c) => n + c.count, 0)} en total):\n${list}` }],
+    parts: [
+      {
+        text:
+          `Cartas del usuario (${cards.reduce((n, c) => n + c.count, 0)} en total):\n${list}` +
+          (focus.length
+            ? `\n\nEl usuario ya eligió estas cartas para su mazo; construye y completa el mazo alrededor de ellas: ${focus.join(", ")}`
+            : ""),
+      },
+    ],
     responseSchema: SCHEMA,
     temperature: 0.4,
     // A small reasoning budget improves deck quality while keeping the answer fast.

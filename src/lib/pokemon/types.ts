@@ -27,6 +27,8 @@ export interface CardSummary {
   hp: number | null;
   category: string | null;
   dexId: number | null;
+  /** TCGdex stage ("Basic", "Stage1", "VMAX"…); missing on older saved snapshots. */
+  stage?: string | null;
   /** TCGplayer market price (USD). */
   priceUsd: number | null;
   /** Cardmarket trend price (EUR). */
@@ -105,7 +107,26 @@ export interface Binder {
   id: string;
   name: string;
   createdAt: string;
+  /** Cover art: an https card image or a small JPEG data URL; null = stacked card previews. */
+  cover?: string | null;
   cards: SavedCard[];
+}
+
+/** One card line in a saved deck. */
+export interface DeckEntry {
+  cardId: string;
+  card: CardSummary;
+  language: LangCode;
+  quantity: number;
+}
+
+export interface Deck {
+  id: string;
+  name: string;
+  cover: string | null;
+  createdAt: string;
+  updatedAt: string;
+  cards: DeckEntry[];
 }
 
 /** One search result from the TCGdex catalog (name / collector-number search). */

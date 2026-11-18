@@ -16,16 +16,16 @@ const cardSchema = z.object({
   image: z.string().max(300).nullable(),
 });
 
-const inputSchema = z.object({ cards: z.array(cardSchema).min(1).max(150) });
+const inputSchema = z.object({ cards: z.array(cardSchema).min(1).max(150), focus: z.array(z.string().max(60)).max(60).optional() });
 
 export const recommendDeckFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: { cards: DeckInputCard[] }) => inputSchema.parse(input))
+  .validator((input: { cards: DeckInputCard[]; focus?: string[] }) => inputSchema.parse(input))
   .handler(async ({ data }): Promise<{ report: DeckReport | null; error: string | null }> => {
     const { recommendDeck } = await import("./deck.server");
     const { geminiErrorMessage } = await import("@/lib/ai/gemini.server");
     try {
-      return { report: await recommendDeck(data.cards), error: null };
+      return { report: await recommendDeck(data.cards, data.focus), error: null };
     } catch (err) {
       console.error("deck recommend failed", err);
       return { report: null, error: geminiErrorMessage(err, "No pudimos generar la recomendación. Inténtalo de nuevo.") };

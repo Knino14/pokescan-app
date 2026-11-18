@@ -26,7 +26,7 @@ export function WallpaperLayer() {
 }
 
 /** Small JPEG: the layer is blurred at 20% opacity, so 640px is plenty and keeps the saved preference light. */
-async function fileToWallpaper(file: File): Promise<string> {
+export async function fileToWallpaper(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();

@@ -3,8 +3,8 @@ import { Check, FolderPlus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useLibrary } from "@/lib/app/library";
+import { useCreateFlow } from "./create-flow";
 import type { CardSummary, LangCode } from "@/lib/pokemon/types";
 
 export interface BinderItem {
@@ -25,8 +25,8 @@ export function BinderPicker({
   onDone?: (() => void) | undefined;
 }) {
   const lib = useLibrary();
+  const { openCreate } = useCreateFlow();
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const binders = lib.binders.filter((b) => b.id !== excludeBinderId);
   const label = items.length === 1 ? "Añadida" : `${items.length} cartas añadidas`;
@@ -50,18 +50,11 @@ export function BinderPicker({
     }
   };
 
-  const createAndAdd = async () => {
-    if (!name.trim()) return;
-    setBusy(true);
-    try {
-      const binder = await lib.createBinder(name);
-      await addTo(binder.id, binder.name);
-      setName("");
-    } catch {
-      toast.error("No se pudo crear la colección.");
-    } finally {
-      setBusy(false);
-    }
+  // "Nueva colección" opens the two-step flow with these cards already selected.
+  const startNew = () => {
+    setOpen(false);
+    openCreate({ mode: "binder", preselect: items });
+    onDone?.();
   };
 
   const ids = new Set(items.map((i) => i.card.id));
@@ -94,18 +87,11 @@ export function BinderPicker({
             );
           })}
         </div>
-        <form
-          className="mt-2 flex gap-2 border-t pt-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            createAndAdd();
-          }}
-        >
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nueva colección" maxLength={50} className="h-10" />
-          <Button type="submit" size="icon" variant="hero" disabled={busy || !name.trim() || items.length === 0} aria-label="Crear colección">
-            <Plus />
+        <div className="mt-2 border-t pt-3">
+          <Button type="button" variant="hero" className="h-10 w-full" disabled={busy || items.length === 0} onClick={startNew}>
+            <Plus /> Nueva colección
           </Button>
-        </form>
+        </div>
       </PopoverContent>
     </Popover>
   );

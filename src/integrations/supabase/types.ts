@@ -75,6 +75,7 @@ export type Database = {
       }
       collections: {
         Row: {
+          cover: string | null
           created_at: string
           id: string
           name: string
@@ -82,6 +83,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          cover?: string | null
           created_at?: string
           id?: string
           name: string
@@ -89,6 +91,37 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          cover?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      decks: {
+        Row: {
+          cards: Json
+          cover: string | null
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          cards?: Json
+          cover?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          cards?: Json
+          cover?: string | null
           created_at?: string
           id?: string
           name?: string

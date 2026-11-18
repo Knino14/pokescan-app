@@ -1,5 +1,5 @@
 // Pure deck-building rules shared by the AI deck recommender (server) and its tests.
-import type { CardSummary, SavedCard } from "./types";
+import type { CardSummary, DeckEntry, SavedCard } from "./types";
 
 /** Official Pokémon TCG constructed deck size. */
 export const DECK_SIZE = 60;
@@ -110,4 +110,44 @@ export function buildOwnedDeck(owned: OwnedCard[], picks: DeckPick[]): OwnedDeck
   }
 
   return { lines: [...lines.values()], have: total, missing: DECK_SIZE - total, viable: total === DECK_SIZE };
+}
+
+// ---- Manual deck building (Colecciones → Mazos) ----
+
+export const deckTotal = (cards: Pick<DeckEntry, "quantity">[]) => cards.reduce((n, c) => n + c.quantity, 0);
+
+const nameKey = (name: string) => name.trim().toLowerCase();
+
+/** Most copies this card may have in the deck: 4 per card name (Basic Energy exempt) and 60 cards in total. */
+export function maxDeckCopies(cards: DeckEntry[], card: Pick<CardSummary, "id" | "name" | "category">): number {
+  const own = cards.find((c) => c.cardId === card.id)?.quantity ?? 0;
+  const roomInDeck = DECK_SIZE - (deckTotal(cards) - own);
+  if (isBasicEnergy(card.name, card.category)) return Math.max(0, roomInDeck);
+  const sameName = cards.filter((c) => c.cardId !== card.id && nameKey(c.card.name) === nameKey(card.name));
+  return Math.max(0, Math.min(MAX_COPIES - deckTotal(sameName), roomInDeck));
+}
+
+/** Sets one card's copies (clamped to the legal maximum); 0 removes it. */
+export function setDeckQuantity(cards: DeckEntry[], entry: Omit<DeckEntry, "quantity">, quantity: number): DeckEntry[] {
+  const q = Math.min(Math.max(0, Math.floor(quantity)), maxDeckCopies(cards, entry.card));
+  const exists = cards.some((c) => c.cardId === entry.cardId);
+  if (q <= 0) return cards.filter((c) => c.cardId !== entry.cardId);
+  if (exists) return cards.map((c) => (c.cardId === entry.cardId ? { ...c, quantity: q } : c));
+  return [...cards, { ...entry, quantity: q }];
+}
+
+/** Applies AI deck lines on top of the current deck: never lowers a chosen count, always stays legal. */
+export function mergeDeckLines(
+  cards: DeckEntry[],
+  lines: Pick<DeckLine, "cardId" | "quantity">[],
+  lookup: Map<string, Omit<DeckEntry, "quantity">>,
+): DeckEntry[] {
+  let next = cards;
+  for (const line of lines) {
+    const entry = lookup.get(line.cardId);
+    if (!entry) continue;
+    const current = next.find((c) => c.cardId === line.cardId)?.quantity ?? 0;
+    if (line.quantity > current) next = setDeckQuantity(next, entry, line.quantity);
+  }
+  return next;
 }

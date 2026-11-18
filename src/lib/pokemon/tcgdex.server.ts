@@ -71,6 +71,7 @@ export function normalizeCard(raw: Raw, locale: Locale): CardSummary {
     hp: num(raw.hp),
     category: raw.category ?? null,
     dexId: Array.isArray(raw.dexId) && raw.dexId.length ? Number(raw.dexId[0]) : null,
+    stage: raw.stage ?? null,
     priceUsd: pickTcgplayer(raw.pricing?.tcgplayer),
     priceEur: pickCardmarket(raw.pricing?.cardmarket),
   };

@@ -17,6 +17,7 @@ import { AuthProvider } from "@/lib/app/auth";
 import { SettingsProvider } from "@/lib/app/settings";
 import { LibraryProvider } from "@/lib/app/library";
 import { CardDetailProvider } from "@/components/app/card-detail";
+import { CreateFlowProvider } from "@/components/app/create-flow";
 import { BottomNav } from "@/components/app/bottom-nav";
 import { WallpaperLayer } from "@/components/app/wallpaper";
 
@@ -91,7 +92,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "PokéScan TCG — Escáner y colección de cartas Pokémon" },
-      { name: "description", content: "Escanea tus cartas Pokémon TCG con IA, compara precios por idioma y organiza tus colecciones." },
+      {
+        name: "description",
+        content:
+          "Escanea tus cartas Pokémon TCG con IA, compara precios por idioma y organiza tus colecciones.",
+      },
       { property: "og:title", content: "PokéScan TCG" },
       { property: "og:description", content: "Escanea, valora y organiza tus cartas Pokémon TCG." },
       { property: "og:type", content: "website" },
@@ -141,17 +146,19 @@ function RootComponent() {
       <AuthProvider>
         <SettingsProvider>
           <LibraryProvider>
-            <CardDetailProvider>
-              <div className="aurora min-h-dvh">
-                <WallpaperLayer />
-                <main className="relative mx-auto min-h-dvh max-w-3xl pb-28">
-                  {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-                  <Outlet />
-                </main>
-              </div>
-              <BottomNav />
-              <Toaster position="top-center" />
-            </CardDetailProvider>
+            <CreateFlowProvider>
+              <CardDetailProvider>
+                <div className="aurora min-h-dvh">
+                  <WallpaperLayer />
+                  <main className="relative mx-auto min-h-dvh max-w-3xl pb-28">
+                    {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+                    <Outlet />
+                  </main>
+                </div>
+                <BottomNav />
+                <Toaster position="top-center" />
+              </CardDetailProvider>
+            </CreateFlowProvider>
           </LibraryProvider>
         </SettingsProvider>
       </AuthProvider>

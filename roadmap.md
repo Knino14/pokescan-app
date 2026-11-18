@@ -25,3 +25,7 @@
 - [x] 1. Mercado Libre MX live range (min/median/max + count) with estimate fallback; store links encoded and tested
 - [x] 2. "¿Quisiste decir…?" pill from PokéAPI species names (Levenshtein)
 - [x] 3. Full-screen `/buscar` results: all cards, count, set/rarity filters, opens card detail
+
+## Colecciones: flujo en 2 pasos y Mazos
+- [x] 1. Nueva colección: picker with Energía / Categoría / Región / Expansión filters, Listo ≥1, cover + Nombre recomendado + "+" slot
+- [x] 2. Mazos section (Carpetas | Mazos switcher): create/edit/delete 60-card decks, 1–4 copies, "Optimizar / Completar con IA"

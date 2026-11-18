@@ -55,3 +55,4 @@ use the editor.
 - Rarity symbols come from `rarityMark` (`src/lib/pokemon/labels.ts`, tested in `rarity.test.ts`) and render through `RaritySymbol` / `RarityBadge`; never hardcode a glyph next to a rarity label.
 - Top safe-area padding uses `pt-safe-<n>` (status bar + spacing in one property); never combine `pt-safe` with another `pt-*` on the same element.
 - "Ficha Pokédex" calls PokéAPI from the browser by TCGdex `dexId` (`pokedex.ts`); renders nothing for Trainer/Energy or on failure.
+- New binders/decks go through `CreateFlowProvider` (`create-flow.tsx`, two steps); decks are a JSON `cards` list in `decks` via `useLibrary()`; copy limits in `deck.ts`.

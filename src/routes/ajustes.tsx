@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/app/auth";
 import { useSettings } from "@/lib/app/settings";
 import { useLibrary } from "@/lib/app/library";
 import { WallpaperPicker } from "@/components/app/wallpaper";
+import { StorageManager } from "@/components/app/storage-manager";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -145,6 +146,8 @@ function SettingsPage() {
             ]}
           />
         </div>
+        <div className="border-t" />
+        <StorageManager />
       </section>
 
       <h2 className="px-5 pb-3 pt-8 text-lg font-bold">Cuenta de entrenador</h2>

@@ -27,12 +27,15 @@ export function CardThumb({
   onClick,
   className,
   showPrice = true,
+  quantity = 1,
 }: {
   card: CardSummary;
   language?: LangCode;
   onClick?: () => void;
   className?: string;
   showPrice?: boolean;
+  /** Copies owned; shown as an "x2" badge when more than one. */
+  quantity?: number;
 }) {
   const { fmtCard } = useMoney();
   return (
@@ -48,6 +51,11 @@ export function CardThumb({
       <div className="relative rounded-2xl p-1.5 glass specular transition-shadow group-hover:energy-glow">
         <CardArt image={card.image} name={card.name} />
         {language && <LangBadge lang={language} className="absolute left-3 top-3" />}
+        {quantity > 1 && (
+          <span className="tabular absolute bottom-3 left-3 rounded-full bg-scanner px-2 py-0.5 text-[11px] font-bold text-background" aria-label={`${quantity} copias`}>
+            x{quantity}
+          </span>
+        )}
         {showPrice && (
           <span className="glass-strong tabular absolute bottom-3 right-3 rounded-full px-2.5 py-1 text-[11px] font-bold text-foreground">
             {fmtCard(card)}

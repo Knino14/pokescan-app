@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { TYPE_LABELS, rarityLabel } from "@/lib/pokemon/labels";
-import { portfolioValueUsd } from "@/lib/pokemon/pricing";
+import { ownedQty, portfolioValueUsd } from "@/lib/pokemon/pricing";
 
 export const Route = createFileRoute("/historial")({
   head: () => ({
@@ -123,6 +123,7 @@ function HistoryPage() {
             <CardThumb
               card={s.card}
               language={s.language}
+              quantity={ownedQty(lib.owned, s.cardId)}
               onClick={() => openCard({ id: s.cardId, locale: s.card.locale, snapshot: s.card, language: s.language })}
             />
             {!selection.active && (

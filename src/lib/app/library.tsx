@@ -20,13 +20,20 @@ const DEMO_BINDER = ["base1-4", "sv08.5-161", "sv03.5-173"];
 interface GuestData {
   scans: SavedCard[];
   binders: Binder[];
+  /** Physical copies owned per card id (missing = 1). */
+  owned?: Record<string, number>;
 }
+
+const clampQty = (q: number) => Math.min(99, Math.max(1, Math.round(q)));
 
 export interface Library {
   mode: "guest" | "cloud";
   ready: boolean;
   scans: SavedCard[];
   binders: Binder[];
+  /** Physical copies owned per card id; a card without an entry counts as 1 (see ownedQty). */
+  owned: Record<string, number>;
+  setOwned: (cardId: string, quantity: number) => Promise<void>;
   addScan: (card: CardSummary, language: LangCode) => Promise<void>;
   removeScan: (id: string) => Promise<void>;
   createBinder: (name: string) => Promise<Binder>;
@@ -154,6 +161,16 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
     },
   });
 
+  const ownedQ = useQuery({
+    queryKey: ["cloud", "owned", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("owned_cards").select("card_id, quantity").limit(5000);
+      if (error) throw error;
+      return Object.fromEntries((data ?? []).map((r) => [r.card_id, r.quantity])) as Record<string, number>;
+    },
+  });
+
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: ["cloud"] }), [qc]);
 
   const value = useMemo<Library>(() => {
@@ -163,6 +180,20 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         ready: scansQ.isSuccess && bindersQ.isSuccess,
         scans: scansQ.data ?? [],
         binders: bindersQ.data ?? [],
+        owned: ownedQ.data ?? {},
+        setOwned: async (cardId, quantity) => {
+          const q = clampQty(quantity);
+          const key = ["cloud", "owned", user.id];
+          const prev = qc.getQueryData<Record<string, number>>(key);
+          qc.setQueryData<Record<string, number>>(key, { ...(prev ?? {}), [cardId]: q });
+          const { error } = await supabase
+            .from("owned_cards")
+            .upsert({ user_id: user.id, card_id: cardId, quantity: q }, { onConflict: "user_id,card_id" });
+          if (error) {
+            qc.setQueryData(key, prev);
+            throw error;
+          }
+        },
         addScan: async (card, language) => {
           const { error } = await supabase.from("scans").insert({ user_id: user.id, card_id: card.id, card: card as never, language });
           if (error) throw error;
@@ -233,6 +264,9 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
       ready: guest !== null,
       scans: guest?.scans ?? [],
       binders: guest?.binders ?? [],
+      owned: guest?.owned ?? {},
+      setOwned: async (cardId, quantity) =>
+        writeGuest((g) => ({ ...g, owned: { ...(g.owned ?? {}), [cardId]: clampQty(quantity) } })),
       addScan: async (card, language) =>
         writeGuest((g) => ({ ...g, scans: [{ id: uid(), cardId: card.id, card, language, createdAt: now() }, ...g.scans] })),
       removeScan: async (id) => writeGuest((g) => ({ ...g, scans: g.scans.filter((s) => s.id !== id) })),
@@ -286,7 +320,7 @@ export function LibraryProvider({ children }: { children: ReactNode }) {
         writeGuest(() => demo);
       },
     };
-  }, [user, scansQ.isSuccess, scansQ.data, bindersQ.isSuccess, bindersQ.data, guest, writeGuest, refresh]);
+  }, [user, scansQ.isSuccess, scansQ.data, bindersQ.isSuccess, bindersQ.data, ownedQ.data, guest, writeGuest, refresh, qc]);
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;
 }

@@ -1,8 +1,8 @@
-import { type Context, createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { type Context, createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BookmarkPlus, Brush, Check, ScanLine, X } from "lucide-react";
+import { BookmarkPlus, Brush, Check, Download, ExternalLink, Loader2, Minus, Plus, ScanLine, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +13,10 @@ import { cardQuery, comparisonQuery } from "@/lib/app/queries";
 import { useMoney } from "@/lib/app/money";
 import { useLibrary } from "@/lib/app/library";
 import { LANGUAGES } from "@/lib/pokemon/labels";
-import { eurToUsd } from "@/lib/pokemon/pricing";
+import { eurToUsd, formatMoney, mexicoMarketRangeMxn, ownedQty } from "@/lib/pokemon/pricing";
+import { holoTier } from "@/lib/pokemon/holo";
+import { ebayUrl, mercadoLibreUrl } from "@/lib/pokemon/market";
+import { cachedHd, downloadHd } from "@/lib/app/hd-cache";
 import type { CardSummary, LangCode, Locale } from "@/lib/pokemon/types";
 
 export interface OpenCardInput {
@@ -78,16 +81,72 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
 
   const valueUsd = card ? cardUsd(card) : null;
   const glow = card?.types[0];
-  const rarity = (card?.rarity ?? "").toLowerCase();
-  const intensity = /secret|special|hyper|ultra|illustration|holo|rare/.test(rarity) ? 1 : 0.55;
+  const tier = holoTier(card?.rarity, card?.name ?? "", input.scan?.foil);
+  const qty = card ? ownedQty(lib.owned, card.id) : 1;
+  const mx = mexicoMarketRangeMxn(valueUsd, rates);
+
+  // HD artwork: standard image by default; HD only once downloaded (kept in the HD cache).
+  const [hdSrc, setHdSrc] = useState<string | null>(null);
+  const [hdLoading, setHdLoading] = useState(false);
+  const image = card?.image ?? null;
+  useEffect(() => {
+    let url: string | null = null;
+    let cancelled = false;
+    setHdSrc(null);
+    cachedHd(image)
+      .then((u) => {
+        url = u;
+        if (!cancelled) setHdSrc(u);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [image]);
+  const getHd = async () => {
+    if (hdSrc || !image) return;
+    setHdLoading(true);
+    try {
+      setHdSrc(await downloadHd(image));
+      toast.success("Arte HD descargado");
+    } catch {
+      toast.error("No se pudo descargar el arte HD.");
+    } finally {
+      setHdLoading(false);
+    }
+  };
+
+  const changeQty = async (next: number) => {
+    if (!card || next < 1 || next > 99) return;
+    try {
+      await lib.setOwned(card.id, next);
+    } catch {
+      toast.error("No se pudo guardar la cantidad.");
+    }
+  };
 
   return (
     <div className="aurora min-h-full" style={typeVar(glow)}>
       <div className="mx-auto max-w-xl px-5 pb-16">
         <div className="pt-safe sticky top-0 z-10 -mx-5 flex items-center justify-between bg-background/40 px-5 py-3 backdrop-blur-xl">
-          <DialogPrimitive.Title className="glass rounded-full px-3 py-1.5 text-xs font-semibold">
-            {input.scan ? "Resultado del escaneo" : "Detalle de carta"}
-          </DialogPrimitive.Title>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={getHd}
+              disabled={!image || hdLoading || !!hdSrc}
+              aria-label={hdSrc ? "Arte HD descargado" : "Descargar arte en HD"}
+              className="glass relative grid size-10 place-items-center rounded-full disabled:opacity-100"
+            >
+              {hdLoading ? <Loader2 className="size-4 animate-spin" /> : hdSrc ? <Check className="size-4 text-scanner" /> : <Download className="size-4" />}
+              {hdSrc && (
+                <span className="absolute -bottom-1 -right-1 rounded-full bg-scanner px-1.5 py-px text-[9px] font-bold leading-tight text-background">HD</span>
+              )}
+            </button>
+            <DialogPrimitive.Title className="glass rounded-full px-3 py-1.5 text-xs font-semibold">
+              {input.scan ? "Resultado del escaneo" : "Detalle de carta"}
+            </DialogPrimitive.Title>
+          </div>
           <DialogPrimitive.Description className="sr-only">Información, visor 3D y precios de la carta</DialogPrimitive.Description>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="glass grid size-10 place-items-center rounded-full">
             <X className="size-5" />
@@ -96,7 +155,7 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
 
         <div className="relative mt-2 flex justify-center">
           <div className="pointer-events-none absolute inset-x-10 top-10 bottom-10 rounded-full bg-[var(--glow)] opacity-30 blur-3xl" />
-          {card ? <HoloCard image={card.image} name={card.name} intensity={intensity} /> : <Skeleton className="aspect-[63/88] w-[min(72vw,320px)] rounded-2xl" />}
+          {card ? <HoloCard image={card.image} name={card.name} tier={tier} src={hdSrc} /> : <Skeleton className="aspect-[63/88] w-[min(72vw,320px)] rounded-2xl" />}
         </div>
 
         {card && (
@@ -135,7 +194,39 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
               )}
             </div>
 
-            <section className="glass specular mt-6 rounded-3xl p-5">
+            <section className="glass specular mt-6 flex items-center justify-between gap-4 rounded-3xl px-5 py-4">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Copias que tienes</p>
+                <p className="tabular text-xs text-muted-foreground">
+                  {qty > 1 && valueUsd != null ? `Tus ${qty} copias valen ${fmtUsd(valueUsd * qty)}` : "Se usa en tu portafolio y en el mazo recomendado"}
+                </p>
+              </div>
+              <div className="glass-strong flex shrink-0 items-center gap-1 rounded-full p-1" role="group" aria-label="Copias que tienes">
+                <button
+                  type="button"
+                  onClick={() => changeQty(qty - 1)}
+                  disabled={qty <= 1}
+                  aria-label="Quitar una copia"
+                  className="grid size-9 place-items-center rounded-full hover:bg-accent disabled:opacity-40"
+                >
+                  <Minus className="size-4" />
+                </button>
+                <span className="tabular w-8 text-center text-lg font-bold" aria-live="polite">
+                  {qty}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => changeQty(qty + 1)}
+                  disabled={qty >= 99}
+                  aria-label="Añadir una copia"
+                  className="grid size-9 place-items-center rounded-full hover:bg-accent disabled:opacity-40"
+                >
+                  <Plus className="size-4" />
+                </button>
+              </div>
+            </section>
+
+            <section className="glass specular mt-4 rounded-3xl p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Valor de mercado · {source === "tcgplayer" ? "TCGplayer" : "Cardmarket"}
               </p>
@@ -179,6 +270,29 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
                 <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
                   Cardmarket agrupa las impresiones europeas (ES, FR, DE, IT) en un mismo listado. La versión japonesa se busca por Pokémon e ilustrador.
                 </p>
+              </div>
+            </section>
+
+            <section className="glass specular mt-4 rounded-3xl p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Mercado Secundario en México</p>
+              <p className="text-xs text-muted-foreground">Referencia de jugadores y revendedores</p>
+              <p className="tabular mt-2 font-display text-2xl font-bold">
+                {mx ? `${formatMoney(mx.low, "MXN")} – ${formatMoney(mx.high, "MXN")}` : "Sin referencia"}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                Estimación: en México las cartas suelen venderse por encima de la conversión directa del dólar por envío e importación. Revisa las publicaciones reales:
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <Button asChild variant="glass" className="w-full">
+                  <a href={mercadoLibreUrl(card, language)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink /> Buscar en Mercado Libre MX
+                  </a>
+                </Button>
+                <Button asChild variant="glass" className="w-full">
+                  <a href={ebayUrl(card, language)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink /> Buscar en eBay
+                  </a>
+                </Button>
               </div>
             </section>
 

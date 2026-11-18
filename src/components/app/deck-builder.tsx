@@ -7,6 +7,7 @@ import { CheckCircle2, Layers, RefreshCw, ShoppingBag, Sparkles, Swords, X, Zap 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/app/auth";
+import { useLibrary } from "@/lib/app/library";
 import { recommendDeckFn } from "@/lib/pokemon/deck.functions";
 import { countOwned, DECK_SIZE, type DeckLine } from "@/lib/pokemon/deck";
 import type { DeckRecommendation, DeckReport } from "@/lib/pokemon/deck.server";
@@ -50,9 +51,11 @@ export function DeckBuilderButton({
 function DeckBuilderBody({ entries, sourceLabel, onClose }: { entries: SavedCard[]; sourceLabel: string; onClose: () => void }) {
   const { user } = useAuth();
   const recommend = useServerFn(recommendDeckFn);
+  const { owned } = useLibrary();
   const cards = useMemo(
     () =>
-      countOwned(entries)
+      // Real physical copies from the card detail counter; falls back to how many times the card was saved.
+      countOwned(entries, owned)
         .slice(0, 150)
         .map(({ card, count }) => ({
           id: card.id,
@@ -66,7 +69,7 @@ function DeckBuilderBody({ entries, sourceLabel, onClose }: { entries: SavedCard
           number: card.number.slice(0, 30),
           image: card.image,
         })),
-    [entries],
+    [entries, owned],
   );
   const signature = useMemo(() => cards.map((c) => `${c.locale}:${c.id}x${c.count}`).sort().join(","), [cards]);
   const q = useQuery({

@@ -8,11 +8,13 @@ const inputSchema = z.object({
     .string()
     .max(7_000_000)
     .regex(/^data:image\/(jpeg|png|webp);base64,/),
+  /** false: return the match only; the scanner then loads prices itself as a visible progress step. */
+  withPrices: z.boolean().optional(),
 });
 
 export const scanCard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: { image: string }) => inputSchema.parse(input))
+  .validator((input: { image: string; withPrices?: boolean }) => inputSchema.parse(input))
   .handler(async ({ data }): Promise<ScanResult> => {
     const { detectCard, matchCard } = await import("./scan.server");
     const { geminiErrorMessage } = await import("@/lib/ai/gemini.server");
@@ -44,6 +46,7 @@ export const scanCard = createServerFn({ method: "POST" })
     let comparison: ScanResult["comparison"] = null;
     if (card) {
       const { buildComparison } = await import("./prices.server");
+      const withPrices = data.withPrices !== false;
       // Cache write and cross-language prices run in parallel.
       const [, comp] = await Promise.allSettled([
         (async () => {
@@ -53,7 +56,7 @@ export const scanCard = createServerFn({ method: "POST" })
             .upsert({ id: card.id, locale: card.locale, data: card as never, updated_at: new Date().toISOString() });
           if (error) console.error("cache write failed", error.message);
         })(),
-        buildComparison(card),
+        withPrices ? buildComparison(card) : Promise.resolve(null),
       ]);
       comparison = comp.status === "fulfilled" ? comp.value : null;
     }

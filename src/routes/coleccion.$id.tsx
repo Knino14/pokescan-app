@@ -23,7 +23,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { portfolioValueUsd } from "@/lib/pokemon/pricing";
+import { collectionValueUsd, ownedQty } from "@/lib/pokemon/pricing";
 
 export const Route = createFileRoute("/coleccion/$id")({
   head: () => ({
@@ -63,7 +63,8 @@ function BinderPage() {
     );
   }
 
-  const value = portfolioValueUsd(binder.cards.map((c) => c.card), source, rates);
+  // Each card counted once, times the copies the user owns.
+  const value = collectionValueUsd(binder.cards, lib.owned, source, rates);
 
   return (
     <div>
@@ -120,6 +121,7 @@ function BinderPage() {
             <CardThumb
               card={c.card}
               language={c.language}
+              quantity={ownedQty(lib.owned, c.cardId)}
               onClick={() => openCard({ id: c.cardId, locale: c.card.locale, snapshot: c.card, language: c.language })}
             />
             {!selection.active && (

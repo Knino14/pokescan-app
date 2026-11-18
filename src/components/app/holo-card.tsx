@@ -1,12 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Smartphone } from "lucide-react";
 import { cardImage } from "@/lib/pokemon/labels";
+import type { HoloTier } from "@/lib/pokemon/holo";
+import { cn } from "@/lib/utils";
 import { CardArt } from "./card-thumb";
 
 type OrientationPermission = { requestPermission?: () => Promise<"granted" | "denied"> };
 
-/** Interactive 3D card with holographic foil, glare and emboss that follows pointer, touch-drag and gyroscope. */
-export function HoloCard({ image, name, intensity = 1 }: { image: string | null; name: string; intensity?: number }) {
+/**
+ * Interactive 3D card that follows pointer, touch-drag and gyroscope. The foil depends on `tier`:
+ * none = plain tilt with a soft light reflection, holo = subtle vertical sheen, premium = rainbow foil + sparkles + texture.
+ */
+export function HoloCard({
+  image,
+  name,
+  tier = "holo",
+  src: srcOverride,
+}: {
+  image: string | null;
+  name: string;
+  tier?: HoloTier;
+  /** e.g. a downloaded HD blob URL; defaults to the standard-resolution artwork. */
+  src?: string | null;
+}) {
+  const intensity = tier === "premium" ? 1 : tier === "holo" ? 0.8 : 0.6;
   const ref = useRef<HTMLDivElement>(null);
   const target = useRef({ x: 0.5, y: 0.5, o: 0 });
   const current = useRef({ x: 0.5, y: 0.5, o: 0 });
@@ -101,12 +118,13 @@ export function HoloCard({ image, name, intensity = 1 }: { image: string | null;
     }
   };
 
-  const src = cardImage(image, "high");
+  const src = srcOverride ?? cardImage(image, "low");
 
   return (
     <div className="flex flex-col items-center gap-3">
       <div
         ref={ref}
+        data-tier={tier}
         className="holo-card relative w-[min(72vw,320px)] touch-none select-none"
         onPointerMove={(e) => setFromPoint(e.clientX, e.clientY)}
         onPointerDown={(e) => setFromPoint(e.clientX, e.clientY)}
@@ -119,9 +137,15 @@ export function HoloCard({ image, name, intensity = 1 }: { image: string | null;
           ) : (
             <CardArt image={null} name={name} />
           )}
-          <div className="holo-foil pointer-events-none absolute inset-0" />
-          <div className="holo-sparkle pointer-events-none absolute inset-0" />
-          <div className="holo-glare pointer-events-none absolute inset-0" />
+          {tier === "holo" && <div className="holo-sheen pointer-events-none absolute inset-0" />}
+          {tier === "premium" && (
+            <>
+              <div className="holo-foil pointer-events-none absolute inset-0" />
+              <div className="holo-texture pointer-events-none absolute inset-0" />
+              <div className="holo-sparkle pointer-events-none absolute inset-0" />
+            </>
+          )}
+          <div className={cn("pointer-events-none absolute inset-0", tier === "none" ? "holo-glare-soft" : "holo-glare")} />
         </div>
       </div>
       {needsGyroPermission && (

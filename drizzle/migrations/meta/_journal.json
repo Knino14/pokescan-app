@@ -29,6 +29,13 @@
       "when": 1794970959798,
       "tag": "0003_profile_wallpaper_opacity",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794972891430,
+      "tag": "0004_owned_card_quantities",
+      "breakpoints": true
     }
   ]
 }

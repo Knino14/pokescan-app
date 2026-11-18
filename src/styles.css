@@ -302,6 +302,39 @@
   opacity: calc(0.25 + var(--o) * 0.75);
 }
 
+/* Standard holo: a narrow vertical light band that slides across with the tilt. */
+@utility holo-sheen {
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    transparent calc(var(--mx) - 22%),
+    oklch(1 0 0 / 0.35) calc(var(--mx) - 6%),
+    oklch(0.92 0.06 220 / 0.45) var(--mx),
+    oklch(1 0 0 / 0.35) calc(var(--mx) + 6%),
+    transparent calc(var(--mx) + 22%),
+    transparent 100%
+  );
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--o) * 0.9);
+}
+
+/* Premium (ex / V / full art / SIR): fine etched texture that catches the light. */
+@utility holo-texture {
+  background-image:
+    repeating-linear-gradient(45deg, oklch(1 0 0 / 0.12) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(-45deg, oklch(1 0 0 / 0.1) 0 1px, transparent 1px 5px);
+  background-position: calc(var(--mx) * 0.2) calc(var(--my) * 0.2);
+  mix-blend-mode: overlay;
+  opacity: calc(var(--o) * 0.8);
+}
+
+/* Non-holo: only a faint white light reflection, no rainbow. */
+@utility holo-glare-soft {
+  background: radial-gradient(farthest-corner circle at var(--mx) var(--my), oklch(1 0 0 / 0.28) 0%, transparent 55%);
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--o) * 0.7);
+}
+
 @utility holo-emboss {
   box-shadow:
     inset 0 0 0 1px oklch(1 0 0 / 0.25),

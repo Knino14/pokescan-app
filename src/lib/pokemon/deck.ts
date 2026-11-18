@@ -53,8 +53,14 @@ export function toCategory(category: string | null | undefined): DeckCategory {
   return category === "Trainer" ? "Trainer" : category === "Energy" ? "Energy" : "Pokemon";
 }
 
-/** Collapses saved entries (history or binder) into unique cards with how many copies the user owns. */
-export function countOwned(saved: Pick<SavedCard, "cardId" | "card">[]): { card: CardSummary; count: number }[] {
+/**
+ * Collapses saved entries (history or binder) into unique cards with how many copies the user owns.
+ * An explicit owned quantity (card detail stepper) wins over the number of saved entries.
+ */
+export function countOwned(
+  saved: Pick<SavedCard, "cardId" | "card">[],
+  owned?: Record<string, number>,
+): { card: CardSummary; count: number }[] {
   const map = new Map<string, { card: CardSummary; count: number }>();
   for (const s of saved) {
     const key = `${s.card.locale}:${s.cardId}`;
@@ -62,7 +68,9 @@ export function countOwned(saved: Pick<SavedCard, "cardId" | "card">[]): { card:
     if (hit) hit.count += 1;
     else map.set(key, { card: s.card, count: 1 });
   }
-  return [...map.values()];
+  const list = [...map.values()];
+  if (owned) for (const item of list) item.count = owned[item.card.id] ?? item.count;
+  return list;
 }
 
 /**

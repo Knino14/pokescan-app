@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { portfolioValueUsd } from "@/lib/pokemon/pricing";
+import { collectionValueUsd } from "@/lib/pokemon/pricing";
 
 export const Route = createFileRoute("/colecciones")({
   head: () => ({
@@ -33,8 +33,10 @@ function CollectionsPage() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
 
-  const allCards = lib.binders.flatMap((b) => b.cards.map((c) => c.card));
-  const total = portfolioValueUsd(allCards, source, rates);
+  // Deduplicated across binders: a card placed in two binders counts once (times copies owned).
+  const allEntries = lib.binders.flatMap((b) => b.cards);
+  const total = collectionValueUsd(allEntries, lib.owned, source, rates);
+  const uniqueCards = new Set(allEntries.map((c) => c.cardId)).size;
 
   const create = async () => {
     if (!name.trim()) return;
@@ -67,7 +69,7 @@ function CollectionsPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Valor total del portafolio</p>
           <p className="tabular mt-2 font-display text-4xl font-bold">{fmtUsd(total)}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {allCards.length} cartas · {lib.binders.length} colecciones{currency !== "USD" ? ` · ${fmtUsd(total, "USD")}` : ""}
+            {uniqueCards} {uniqueCards === 1 ? "carta única" : "cartas únicas"} · {lib.binders.length} colecciones{currency !== "USD" ? ` · ${fmtUsd(total, "USD")}` : ""}
           </p>
         </div>
       </section>
@@ -75,7 +77,7 @@ function CollectionsPage() {
       <div className="mt-6 grid grid-cols-1 gap-4 px-5 sm:grid-cols-2">
         {!lib.ready && [0, 1].map((i) => <Skeleton key={i} className="h-44 rounded-3xl" />)}
         {lib.binders.map((b) => {
-          const value = portfolioValueUsd(b.cards.map((c) => c.card), source, rates);
+          const value = collectionValueUsd(b.cards, lib.owned, source, rates);
           const covers = b.cards.slice(0, 3);
           return (
             <Link key={b.id} to="/coleccion/$id" params={{ id: b.id }} className="glass specular group flex items-center gap-5 rounded-3xl p-4">

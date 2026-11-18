@@ -72,9 +72,7 @@ export async function detectCard(imageDataUrl: string): Promise<Detection> {
     ],
     responseSchema: GEMINI_RESPONSE_SCHEMA,
     temperature: 0.1,
-    // No thinking: the card text is read directly, so JSON comes back immediately.
-    thinkingBudget: 0,
-    timeoutMs: 15_000,
+    timeoutMs: 25_000,
   });
   return parseJsonText(text, (v) => {
     const parsed = detectionSchema.safeParse(v);

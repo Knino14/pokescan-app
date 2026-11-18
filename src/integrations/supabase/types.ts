@@ -97,6 +97,27 @@ export type Database = {
         }
         Relationships: []
       }
+      owned_cards: {
+        Row: {
+          card_id: string
+          quantity: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          card_id: string
+          quantity?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          card_id?: string
+          quantity?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string

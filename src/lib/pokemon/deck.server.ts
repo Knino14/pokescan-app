@@ -173,8 +173,8 @@ export async function recommendDeck(cards: DeckInputCard[]): Promise<DeckReport>
     responseSchema: SCHEMA,
     temperature: 0.4,
     // A small reasoning budget improves deck quality while keeping the answer fast.
-    thinkingBudget: 1024,
     timeoutMs: 45_000,
+    perModelTimeoutMs: 25_000,
   });
   const ai = parseJsonText(text, (v) => {
     const parsed = aiSchema.safeParse(v);

@@ -16,12 +16,15 @@ export function HoloCard({
   name,
   tier = "holo",
   src: srcOverride,
+  defaultHoloOn = true,
 }: {
   image: string | null;
   name: string;
   tier?: HoloTier;
   /** e.g. a downloaded HD blob URL; defaults to the standard-resolution artwork. */
   src?: string | null;
+  /** Initial "Brillo Holo" state (from Ajustes); the user can still toggle it per card. */
+  defaultHoloOn?: boolean;
 }) {
   const intensity = tier === "premium" ? 1 : tier === "holo" ? 0.8 : 0.6;
   const ref = useRef<HTMLDivElement>(null);
@@ -31,7 +34,7 @@ export function HoloCard({
   const [needsGyroPermission, setNeedsGyroPermission] = useState(false);
   const [gyroOn, setGyroOn] = useState(false);
   /** Off = plain artwork with no foil/glare overlays, to inspect the clean print. Tilt keeps working. */
-  const [holoOn, setHoloOn] = useState(true);
+  const [holoOn, setHoloOn] = useState(defaultHoloOn);
 
   const tick = useCallback(() => {
     const c = current.current;

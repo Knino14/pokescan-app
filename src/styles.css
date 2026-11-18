@@ -456,3 +456,11 @@
     animation: none;
   }
 }
+
+/* Card detail ambient backdrop: the open card's own art, blurred behind the glass panels. */
+@utility card-backdrop {
+  opacity: 0.32;
+  .dark & {
+    opacity: 0.42;
+  }
+}

@@ -36,6 +36,13 @@
       "when": 1794972891430,
       "tag": "0004_owned_card_quantities",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794977678869,
+      "tag": "0005_profile_hd_holo_prefs",
+      "breakpoints": true
     }
   ]
 }

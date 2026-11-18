@@ -16,9 +16,21 @@ export interface Settings {
   wallpaper: string | null;
   /** Wallpaper layer opacity as a percent (10–80). */
   wallpaperOpacity: number;
+  /** Load and cache HD artwork automatically whenever a card detail opens. */
+  autoHd: boolean;
+  /** Initial state of the "Brillo Holo" toggle each time a card opens. */
+  holoDefault: boolean;
 }
 
-const DEFAULTS: Settings = { theme: "dark", currency: "MXN", priceSource: "tcgplayer", wallpaper: null, wallpaperOpacity: 35 };
+const DEFAULTS: Settings = {
+  theme: "dark",
+  currency: "MXN",
+  priceSource: "tcgplayer",
+  wallpaper: null,
+  wallpaperOpacity: 35,
+  autoHd: false,
+  holoDefault: true,
+};
 const LS_KEY = "pkdx-settings";
 
 interface SettingsState {
@@ -44,6 +56,10 @@ interface RawSettings {
   wallpaper?: unknown;
   wallpaperOpacity?: unknown;
   wallpaper_opacity?: unknown;
+  autoHd?: unknown;
+  auto_hd?: unknown;
+  holoDefault?: unknown;
+  holo_default?: unknown;
 }
 
 function cleanWallpaper(v: unknown): string | null {
@@ -60,7 +76,9 @@ function sanitize(raw: RawSettings | null | undefined): Settings {
   const rawOpacity = raw?.wallpaperOpacity ?? raw?.wallpaper_opacity;
   const wallpaperOpacity =
     typeof rawOpacity === "number" && Number.isFinite(rawOpacity) ? Math.min(80, Math.max(10, Math.round(rawOpacity))) : DEFAULTS.wallpaperOpacity;
-  return { theme, currency, priceSource, wallpaper: cleanWallpaper(raw?.wallpaper), wallpaperOpacity };
+  const autoHd = (raw?.autoHd ?? raw?.auto_hd) === true;
+  const holoDefault = (raw?.holoDefault ?? raw?.holo_default) !== false;
+  return { theme, currency, priceSource, wallpaper: cleanWallpaper(raw?.wallpaper), wallpaperOpacity, autoHd, holoDefault };
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
@@ -105,12 +123,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const mutation = useMutation({
     mutationFn: async (patch: Partial<Settings> & { trainerName?: string }) => {
       if (!user) return;
-      const row: { theme?: string; currency?: string; price_source?: string; trainer_name?: string; wallpaper?: string | null; wallpaper_opacity?: number } = {};
+      const row: {
+        theme?: string; currency?: string; price_source?: string; trainer_name?: string; wallpaper?: string | null; wallpaper_opacity?: number;
+        auto_hd?: boolean;
+        holo_default?: boolean;
+      } = {};
       if (patch.theme) row.theme = patch.theme;
       if (patch.currency) row.currency = patch.currency;
       if (patch.priceSource) row.price_source = patch.priceSource;
       if (patch.wallpaper !== undefined) row.wallpaper = patch.wallpaper;
       if (patch.wallpaperOpacity !== undefined) row.wallpaper_opacity = patch.wallpaperOpacity;
+      if (patch.autoHd !== undefined) row.auto_hd = patch.autoHd;
+      if (patch.holoDefault !== undefined) row.holo_default = patch.holoDefault;
       if (patch.trainerName !== undefined) row.trainer_name = patch.trainerName.trim().slice(0, 40) || "Entrenador";
       const { error } = await supabase.from("profiles").upsert({ id: user.id, ...row });
       if (error) throw error;
@@ -138,6 +162,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                 ...(rest.priceSource ? { price_source: rest.priceSource } : {}),
                 ...(rest.wallpaper !== undefined ? { wallpaper: rest.wallpaper } : {}),
                 ...(rest.wallpaperOpacity !== undefined ? { wallpaper_opacity: rest.wallpaperOpacity } : {}),
+                ...(rest.autoHd !== undefined ? { auto_hd: rest.autoHd } : {}),
+                ...(rest.holoDefault !== undefined ? { holo_default: rest.holoDefault } : {}),
                 ...(patch.trainerName !== undefined ? { trainer_name: patch.trainerName } : {}),
               }
             : old,

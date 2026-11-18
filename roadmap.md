@@ -15,3 +15,8 @@
 - [x] 4. Compact glass bottom bar with spring animation + haptic tap
 - [x] 5. Card detail energy-type pastel aura that keeps the wallpaper visible (opacity slider already exists)
 - [x] 6. Quick search bar on Inicio (name or number via TCGdex)
+
+## Detalle inmersivo
+- [x] 1. Blurred backdrop of the open card's art inside the detail (global wallpaper untouched)
+- [x] 2. Ficha Pokédex (PokéAPI, Spanish) above the save buttons; hidden for Trainer/Energy
+- [x] 3. Ajustes: auto HD download (off) and holo effect default (on), saved with preferences

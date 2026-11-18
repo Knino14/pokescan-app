@@ -120,8 +120,10 @@ export type Database = {
       }
       profiles: {
         Row: {
+          auto_hd: boolean
           created_at: string
           currency: string
+          holo_default: boolean
           id: string
           price_source: string
           theme: string
@@ -131,8 +133,10 @@ export type Database = {
           wallpaper_opacity: number
         }
         Insert: {
+          auto_hd?: boolean
           created_at?: string
           currency?: string
+          holo_default?: boolean
           id: string
           price_source?: string
           theme?: string
@@ -142,8 +146,10 @@ export type Database = {
           wallpaper_opacity?: number
         }
         Update: {
+          auto_hd?: boolean
           created_at?: string
           currency?: string
+          holo_default?: boolean
           id?: string
           price_source?: string
           theme?: string

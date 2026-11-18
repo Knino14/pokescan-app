@@ -54,3 +54,5 @@ use the editor.
 - Sets missing a TCGdex `logo` get official artwork from `SET_LOGO_FALLBACKS` (`src/lib/pokemon/sets.ts`), applied in `toSetSummary` / `normalizeCard`; TCGdex-hosted PNGs are linked directly, other logos are bundled as app assets.
 - Rarity symbols come from `rarityMark` (`src/lib/pokemon/labels.ts`, tested in `rarity.test.ts`) and render through `RaritySymbol` / `RarityBadge`; never hardcode a glyph next to a rarity label.
 - Top safe-area padding uses `pt-safe-<n>` (status bar + spacing in one property); never combine `pt-safe` with another `pt-*` on the same element.
+- The card detail "Ficha Pokédex" fetches PokéAPI directly from the browser (`src/lib/pokemon/pokedex.ts`, tested) keyed by the card's TCGdex `dexId`; it renders nothing for Trainer/Energy cards or on PokéAPI failure so the detail never breaks.
+- Card detail preferences `autoHd` / `holoDefault` live in `Settings` (profiles `auto_hd` / `holo_default`); the detail body is keyed by card id so each open starts from the saved holo default.

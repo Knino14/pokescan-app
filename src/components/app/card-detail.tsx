@@ -9,11 +9,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { HoloCard } from "./holo-card";
 import { WallpaperLayer } from "./wallpaper";
 import { AddToBinderButton } from "./add-to-binder";
+import { PokedexCard } from "./pokedex-card";
+import { useSettings } from "@/lib/app/settings";
 import { LangBadge, RarityBadge, TypeBadge, typeVar } from "./badges";
 import { cardQuery, comparisonQuery } from "@/lib/app/queries";
 import { useMoney } from "@/lib/app/money";
 import { useLibrary } from "@/lib/app/library";
-import { LANGUAGES } from "@/lib/pokemon/labels";
+import { LANGUAGES, cardImage } from "@/lib/pokemon/labels";
 import { eurToUsd, formatMoney, mexicoMarketRangeMxn, ownedQty } from "@/lib/pokemon/pricing";
 import { holoTier } from "@/lib/pokemon/holo";
 import { ebaySoldUrl, mercadoLibreUrl, priceChartingUrl } from "@/lib/pokemon/market";
@@ -47,7 +49,7 @@ export function CardDetailProvider({ children }: { children: ReactNode }) {
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-background/95 backdrop-blur-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
           <DialogPrimitive.Content className="fixed inset-0 z-50 overflow-y-auto overscroll-contain outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-8 duration-300">
-            {current && <CardDetailBody input={current} onClose={() => setOpen(false)} />}
+            {current && <CardDetailBody key={current.id} input={current} onClose={() => setOpen(false)} />}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
@@ -65,6 +67,7 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   );
   const compQ = useQuery(comparisonQuery(input.id, input.locale));
   const { rates } = useMoney();
+  const { settings } = useSettings();
   const card = cardQ.data ?? input.snapshot ?? null;
   const language: LangCode = input.language ?? (input.locale === "ja" ? "JP" : "EN");
   const [saved, setSaved] = useState(false);
@@ -90,21 +93,32 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   const [hdSrc, setHdSrc] = useState<string | null>(null);
   const [hdLoading, setHdLoading] = useState(false);
   const image = card?.image ?? null;
+  const autoHd = settings.autoHd;
   useEffect(() => {
     let url: string | null = null;
     let cancelled = false;
     setHdSrc(null);
-    cachedHd(image)
-      .then((u) => {
-        url = u;
-        if (!cancelled) setHdSrc(u);
-      })
-      .catch(() => {});
+    (async () => {
+      let u = await cachedHd(image).catch(() => null);
+      // "Descargar ilustraciones en HD automáticamente": fetch + cache silently when not downloaded yet.
+      if (!u && autoHd && image && !cancelled) {
+        setHdLoading(true);
+        u = await downloadHd(image).catch(() => null);
+        if (!cancelled) setHdLoading(false);
+      }
+      url = u;
+      if (cancelled) {
+        if (u) URL.revokeObjectURL(u);
+      } else setHdSrc(u);
+    })();
     return () => {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [image]);
+  }, [image, autoHd]);
+  // Ambient backdrop of this card's art; fades in once loaded and lives only inside the modal.
+  const backdrop = cardImage(image, "low");
+  const [backdropReady, setBackdropReady] = useState(false);
   const getHd = async () => {
     if (hdSrc || !image) return;
     setHdLoading(true);
@@ -131,6 +145,18 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
     <div className="relative min-h-full" style={typeVar(glow)}>
       {/* The page behind is hidden by the overlay; the user's wallpaper is repeated here, under a mostly transparent energy-type wash. */}
       <WallpaperLayer />
+      {backdrop && (
+        <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+          <img
+            src={backdrop}
+            alt=""
+            onLoad={() => setBackdropReady(true)}
+            className="card-backdrop h-full w-full scale-[1.6] object-cover object-[50%_28%] blur-2xl transition-opacity duration-700 ease-out"
+            style={{ opacity: backdropReady ? undefined : 0 }}
+            draggable={false}
+          />
+        </div>
+      )}
       <div aria-hidden className="energy-wash pointer-events-none fixed inset-0" />
       <div className="relative mx-auto max-w-xl px-5 pb-16">
         {/* Transparent header: the wash runs up to the screen edge; only the glass controls sit below the status bar. */}
@@ -160,7 +186,7 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
 
         <div className="relative mt-2 flex justify-center">
           <div aria-hidden className="energy-aura pointer-events-none absolute inset-x-2 top-4 bottom-4 rounded-full" />
-          {card ? <HoloCard image={card.image} name={card.name} tier={tier} src={hdSrc} /> : <Skeleton className="aspect-[63/88] w-[min(72vw,320px)] rounded-2xl" />}
+          {card ? <HoloCard image={card.image} name={card.name} tier={tier} src={hdSrc} defaultHoloOn={settings.holoDefault} /> : <Skeleton className="aspect-[63/88] w-[min(72vw,320px)] rounded-2xl" />}
         </div>
 
         {card && (
@@ -330,6 +356,8 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
                 ))}
               </div>
             </section>
+
+            <PokedexCard card={card} />
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <Button variant="hero" size="lg" className="w-full" onClick={save} disabled={saved}>

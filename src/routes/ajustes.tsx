@@ -147,6 +147,14 @@ function SettingsPage() {
           />
         </div>
         <div className="border-t" />
+        <Row title="Descargar ilustraciones en HD automáticamente" hint="Al abrir una carta se carga y guarda su arte en alta resolución">
+          <Switch checked={settings.autoHd} onCheckedChange={(v) => update({ autoHd: v })} aria-label="Descargar ilustraciones en HD automáticamente" />
+        </Row>
+        <div className="border-t" />
+        <Row title="Efecto holográfico por defecto" hint="Estado inicial de «Brillo Holo» al abrir cada carta">
+          <Switch checked={settings.holoDefault} onCheckedChange={(v) => update({ holoDefault: v })} aria-label="Efecto holográfico por defecto" />
+        </Row>
+        <div className="border-t" />
         <StorageManager />
       </section>
 

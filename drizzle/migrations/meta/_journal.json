@@ -22,6 +22,13 @@
       "when": 1794884957827,
       "tag": "0002_cards_cache_server_only",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794970959798,
+      "tag": "0003_profile_wallpaper_opacity",
+      "breakpoints": true
     }
   ]
 }

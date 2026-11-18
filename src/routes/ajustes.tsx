@@ -9,6 +9,7 @@ import { WallpaperPicker } from "@/components/app/wallpaper";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { CURRENCIES } from "@/lib/pokemon/pricing";
 import { cn } from "@/lib/utils";
@@ -65,6 +66,8 @@ function SettingsPage() {
   const lib = useLibrary();
   const [name, setName] = useState(trainerName ?? "");
   useEffect(() => setName(trainerName ?? ""), [trainerName]);
+  const [opacity, setOpacity] = useState(settings.wallpaperOpacity);
+  useEffect(() => setOpacity(settings.wallpaperOpacity), [settings.wallpaperOpacity]);
 
   return (
     <div>
@@ -80,6 +83,27 @@ function SettingsPage() {
         </Row>
         <div className="border-t" />
         <WallpaperPicker />
+        <div className="border-t" />
+        <div className="py-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="font-semibold">Opacidad del fondo</p>
+              <p className="text-xs text-muted-foreground">Qué tan visible es el arte detrás de la interfaz</p>
+            </div>
+            <span className="tabular shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-bold">{opacity}%</span>
+          </div>
+          <Slider
+            className="mt-3"
+            value={[opacity]}
+            min={10}
+            max={80}
+            step={5}
+            disabled={!settings.wallpaper}
+            onValueChange={(vals) => setOpacity(vals[0] ?? settings.wallpaperOpacity)}
+            onValueCommit={(vals) => update({ wallpaperOpacity: vals[0] ?? settings.wallpaperOpacity })}
+            aria-label="Opacidad del fondo"
+          />
+        </div>
         <div className="border-t" />
         <div className="py-4">
           <p className="font-semibold">Moneda de visualización</p>

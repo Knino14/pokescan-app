@@ -17,7 +17,8 @@ export function WallpaperLayer() {
       <img
         src={settings.wallpaper}
         alt=""
-        className="h-full w-full scale-[1.35] object-cover object-[50%_30%] opacity-20 blur-md"
+        className="h-full w-full scale-[1.35] object-cover object-[50%_30%] blur-md"
+        style={{ opacity: settings.wallpaperOpacity / 100 }}
         draggable={false}
       />
     </div>

@@ -2,14 +2,14 @@
 // Any key format is accepted (classic "AIza…" or service-account "AQ." keys); no prefix checks.
 // No thinkingConfig is sent: every model uses its default and simply answers with JSON.
 
-// Preferred stable models first. Google closes some models to newer keys (404 "no longer available
-// to new users"); those are remembered per server instance and skipped instantly on later calls,
-// so the chain falls through to the next model that answers instead of reporting a false "saturado".
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash"] as const;
+// Gemini 3.5 Flash-Lite answers card photos in about a second, so it is called first and directly;
+// the 2.5 models are closed to this key (404) and are no longer tried. 3.5 Flash is only a backup.
+// A model that returns 404 is remembered per server instance and skipped instantly on later calls.
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"] as const;
 const endpoint = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 const unavailable = new Set<string>();
 /** Each model gets at most this long before we move on, so one slow model never eats the whole budget. */
-const PER_MODEL_TIMEOUT_MS = 12_000;
+const PER_MODEL_TIMEOUT_MS = 10_000;
 
 export class GeminiError extends Error {
   constructor(

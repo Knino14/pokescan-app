@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HoloCard } from "./holo-card";
+import { WallpaperLayer } from "./wallpaper";
 import { AddToBinderButton } from "./add-to-binder";
 import { LangBadge, RarityBadge, TypeBadge, typeVar } from "./badges";
 import { cardQuery, comparisonQuery } from "@/lib/app/queries";
@@ -15,7 +16,7 @@ import { useLibrary } from "@/lib/app/library";
 import { LANGUAGES } from "@/lib/pokemon/labels";
 import { eurToUsd, formatMoney, mexicoMarketRangeMxn, ownedQty } from "@/lib/pokemon/pricing";
 import { holoTier } from "@/lib/pokemon/holo";
-import { ebayUrl, mercadoLibreUrl } from "@/lib/pokemon/market";
+import { ebaySoldUrl, mercadoLibreUrl, priceChartingUrl } from "@/lib/pokemon/market";
 import { cachedHd, downloadHd } from "@/lib/app/hd-cache";
 import type { CardSummary, LangCode, Locale } from "@/lib/pokemon/types";
 
@@ -44,7 +45,7 @@ export function CardDetailProvider({ children }: { children: ReactNode }) {
       {children}
       <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-background/70 backdrop-blur-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-background/95 backdrop-blur-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
           <DialogPrimitive.Content className="fixed inset-0 z-50 overflow-y-auto overscroll-contain outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-8 duration-300">
             {current && <CardDetailBody input={current} onClose={() => setOpen(false)} />}
           </DialogPrimitive.Content>
@@ -83,7 +84,7 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   const glow = card?.types[0];
   const tier = holoTier(card?.rarity, card?.name ?? "", input.scan?.foil);
   const qty = card ? ownedQty(lib.owned, card.id) : 1;
-  const mx = mexicoMarketRangeMxn(valueUsd, rates);
+  const mx = mexicoMarketRangeMxn(valueUsd, rates, card);
 
   // HD artwork: standard image by default; HD only once downloaded (kept in the HD cache).
   const [hdSrc, setHdSrc] = useState<string | null>(null);
@@ -127,9 +128,12 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   };
 
   return (
-    <div className="aurora min-h-full" style={typeVar(glow)}>
-      <div className="mx-auto max-w-xl px-5 pb-16">
-        <div className="pt-safe sticky top-0 z-10 -mx-5 flex items-center justify-between bg-background/40 px-5 py-3 backdrop-blur-xl">
+    <div className="relative min-h-full" style={typeVar(glow)}>
+      {/* The page behind is hidden by the overlay; the user's wallpaper is repeated here, under a mostly transparent energy-type wash. */}
+      <WallpaperLayer />
+      <div aria-hidden className="energy-wash pointer-events-none fixed inset-0" />
+      <div className="relative mx-auto max-w-xl px-5 pb-16">
+        <div className="pt-safe sticky top-0 z-10 -mx-5 flex items-center justify-between bg-background/30 px-5 py-3 backdrop-blur-xl">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -154,7 +158,7 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
         </div>
 
         <div className="relative mt-2 flex justify-center">
-          <div className="pointer-events-none absolute inset-x-10 top-10 bottom-10 rounded-full bg-[var(--glow)] opacity-30 blur-3xl" />
+          <div aria-hidden className="energy-aura pointer-events-none absolute inset-x-2 top-4 bottom-4 rounded-full" />
           {card ? <HoloCard image={card.image} name={card.name} tier={tier} src={hdSrc} /> : <Skeleton className="aspect-[63/88] w-[min(72vw,320px)] rounded-2xl" />}
         </div>
 
@@ -273,26 +277,56 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
               </div>
             </section>
 
-            <section className="glass specular mt-4 rounded-3xl p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Mercado Secundario en México</p>
-              <p className="text-xs text-muted-foreground">Referencia de jugadores y revendedores</p>
-              <p className="tabular mt-2 font-display text-2xl font-bold">
-                {mx ? `${formatMoney(mx.low, "MXN")} – ${formatMoney(mx.high, "MXN")}` : "Sin referencia"}
+            <section className="glass specular mt-4 rounded-3xl p-5" aria-labelledby="mx-market-title">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p id="mx-market-title" className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                    Mercado Secundario en México
+                  </p>
+                  <p className="text-xs text-muted-foreground">Referencia de jugadores</p>
+                </div>
+                {mx && (
+                  <span className="shrink-0 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">{mx.label}</span>
+                )}
+              </div>
+              <p className="mt-2 font-display text-2xl font-bold">
+                {mx ? (
+                  <>
+                    <span className="whitespace-nowrap">{formatMoney(mx.low, "MXN", true)}</span> –{" "}
+                    <span className="whitespace-nowrap">{formatMoney(mx.high, "MXN", true)}</span>
+                  </>
+                ) : (
+                  "Sin referencia"
+                )}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                Estimación: en México las cartas suelen venderse por encima de la conversión directa del dólar por envío e importación. Revisa las publicaciones reales:
+                {mx?.profile === "staple"
+                  ? "Estimación: las cartas jugables se pagan más en tiendas y grupos locales porque los jugadores buscan sus 4 copias."
+                  : mx?.profile === "promo"
+                    ? "Estimación: las promos llegan poco a México y suelen venderse por encima de la conversión del dólar."
+                    : mx?.profile === "rare"
+                      ? "Estimación: las cartas de colección se cotizan cerca de TCGplayer, más el envío e importación."
+                      : mx?.profile === "bulk"
+                        ? "Estimación: las comunes se venden por pieza o por lote a un precio mínimo."
+                        : "Estimación sobre la conversión del dólar con el margen típico de envío e importación."}{" "}
+                Compara con ventas reales:
               </p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <Button asChild variant="glass" className="w-full">
-                  <a href={mercadoLibreUrl(card, language)} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink /> Buscar en Mercado Libre MX
+              <div className="mt-3 flex flex-wrap gap-2">
+                {[
+                  { label: "Mercado Libre MX", href: mercadoLibreUrl(card, language) },
+                  { label: "eBay (Vendidos)", href: ebaySoldUrl(card, language) },
+                  { label: "PriceCharting", href: priceChartingUrl(card, language) },
+                ].map((l) => (
+                  <a
+                    key={l.label}
+                    href={l.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="glass-strong inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-transform duration-300 ease-spring hover:bg-secondary active:scale-95"
+                  >
+                    {l.label} <ExternalLink className="size-3.5 text-muted-foreground" />
                   </a>
-                </Button>
-                <Button asChild variant="glass" className="w-full">
-                  <a href={ebayUrl(card, language)} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink /> Buscar en eBay
-                  </a>
-                </Button>
+                ))}
               </div>
             </section>
 

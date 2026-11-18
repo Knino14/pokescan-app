@@ -31,14 +31,27 @@ describe("owned quantities and valuation", () => {
   });
 });
 
-describe("Mexican secondary market estimate", () => {
-  it("prices above the straight USD→MXN conversion", () => {
-    // $10 × 20 = 200 MXN → 220–290 MXN
-    expect(mexicoMarketRangeMxn(10, rates)).toEqual({ low: 220, high: 290 });
+describe("Mexican player market estimate", () => {
+  it("prices a playable staple with the strongest local markup", () => {
+    // $10 × 20 = 200 MXN → ×1.25–1.7 = 250–340 MXN
+    expect(mexicoMarketRangeMxn(10, rates, { rarity: "Uncommon", category: "Trainer" })).toMatchObject({ low: 250, high: 340, profile: "staple" });
   });
 
-  it("has a minimum range for bulk cards and none without a reference price", () => {
-    expect(mexicoMarketRangeMxn(0.05, rates)).toEqual({ low: 5, high: 15 });
+  it("keeps expensive collector cards close to the dollar conversion", () => {
+    // $100 × 20 = 2000 MXN → ×1.05–1.35 = 2100–2700 MXN
+    expect(mexicoMarketRangeMxn(100, rates, { rarity: "Special illustration rare" })).toMatchObject({ low: 2100, high: 2700, profile: "rare" });
+  });
+
+  it("treats promo sets as promos", () => {
+    // $6 × 20 = 120 MXN → ×1.15–1.6 = 140–190 MXN
+    expect(mexicoMarketRangeMxn(6, rates, { rarity: "Rare", setId: "svp" })).toMatchObject({ low: 140, high: 190, profile: "promo" });
+  });
+
+  it("sells bulk commons at the local per-piece floor", () => {
+    expect(mexicoMarketRangeMxn(0.05, rates, { rarity: "Common" })).toMatchObject({ low: 5, high: 15, profile: "bulk" });
+  });
+
+  it("has no range without a reference price", () => {
     expect(mexicoMarketRangeMxn(null, rates)).toBeNull();
   });
 });

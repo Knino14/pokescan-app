@@ -22,19 +22,29 @@ const detectionSchema = z.object({
 
 export type Detection = z.infer<typeof detectionSchema>;
 
-const SYSTEM = `Eres un experto en el Juego de Cartas Coleccionables Pokémon (Pokémon TCG).
-Analiza la foto de UNA carta y extrae sus datos impresos con precisión.
-Reglas:
-- name_en: nombre oficial en inglés de la carta tal como aparece en las ediciones en inglés (incluye sufijos como "ex", "V", "VMAX", "VSTAR", "GX"). Si la carta está en otro idioma, tradúcelo al nombre oficial en inglés.
+const SYSTEM = `Eres un experto verificador del Juego de Cartas Coleccionables Pokémon (Pokémon TCG).
+Analiza la foto de UNA carta y devuelve solo lo que puedas leer o comprobar en ella. Responde rápido y en JSON.
+
+Verifica en este orden:
+1. Número de colección (franja inferior, esquina inferior izquierda o derecha): lee el formato "XXX/XXX" dígito por dígito.
+   - number = lo que está ANTES de la barra, tal cual (conserva ceros y prefijos: "006", "TG05", "GG12", "SWSH050", "SV-P 045").
+   - set_total = lo que está DESPUÉS de la barra ("165"). null si no hay barra (promos).
+   - No confundas el número con los PS, el daño de los ataques, el costo de retirada ni el año del copyright.
+   - Si algún dígito es ilegible, pon number=null en lugar de adivinar.
+2. Símbolo y código de expansión (junto al número, abajo): set_code con el código impreso ("MEW", "PAL", "SV2a", "sv4K"); set_name con el nombre de la expansión si lo reconoces por el símbolo.
+3. Idioma impreso (no el idioma de la ilustración): revisa el nombre, los ataques y las reglas.
+   - Kana/kanji → JA. "PS"/"Debilidad"/"Resistencia"/"Retirada" → ES. "HP"/"Weakness"/"Retreat" → EN.
+   - Distingue FR ("PV", "Faiblesse"), DE ("KP", "Schwäche"), IT ("PS", "Debolezza"), PT ("PS", "Fraqueza"), KO (hangul), ZH (hanzi tradicional/simplificado).
+   - language = EN, JA, ES, FR, DE, IT, PT, KO o ZH.
+
+Además:
+- name_en: nombre oficial en inglés tal como aparece en las ediciones en inglés (con sufijos "ex", "V", "VMAX", "VSTAR", "GX"). Si la carta está en otro idioma, tradúcelo al nombre oficial en inglés.
 - name_printed: el nombre exactamente como está impreso.
-- number: solo el número de colección a la izquierda de la barra (ej. "199" de "199/165", o "TG05", "SWSH050"). null si no se ve.
-- set_total: el número a la derecha de la barra (ej. "165"). null si no existe.
-- set_code: código de expansión impreso (ej. "MEW", "SV2a", "PAL") si es visible.
-- language: idioma impreso de la carta como código: EN, JA, ES, FR, DE, IT, PT, KO o ZH.
-- rarity: rareza en inglés (Common, Uncommon, Rare, Double Rare, Ultra Rare, Illustration Rare, Special Illustration Rare, Hyper Rare, Secret Rare...).
-- foil: tipo de acabado (Holo, Reverse Holo, Full Art, Textured, Gold, Non-holo).
-- illustrator: nombre del ilustrador ("Illus. ...") si es visible.
-- confidence: de 0 a 1 qué tan seguro estás de la identificación.
+- rarity: rareza en inglés según el símbolo/código (Common, Uncommon, Rare, Double Rare, Ultra Rare, Illustration Rare, Special Illustration Rare, Hyper Rare, Secret Rare, Promo...).
+- foil: acabado (Holo, Reverse Holo, Full Art, Textured, Gold, Non-holo).
+- hp: los PS impresos arriba a la derecha.
+- illustrator: nombre tras "Illus." si es visible.
+- confidence: de 0 a 1; bájala si el número o el idioma no se leen con claridad.
 - Si la imagen no es una carta Pokémon, is_pokemon_card=false y deja los textos vacíos.`;
 
 // Gemini REST response schema (OpenAPI subset). Mirrors detectionSchema.
@@ -72,7 +82,8 @@ export async function detectCard(imageDataUrl: string): Promise<Detection> {
     ],
     responseSchema: GEMINI_RESPONSE_SCHEMA,
     temperature: 0.1,
-    timeoutMs: 25_000,
+    timeoutMs: 20_000,
+    perModelTimeoutMs: 9_000,
   });
   return parseJsonText(text, (v) => {
     const parsed = detectionSchema.safeParse(v);
@@ -95,7 +106,24 @@ function score(card: CardSummary, d: Detection): number {
 
 async function searchLocale(locale: "en" | "ja", name: string, d: Detection): Promise<CardSummary | null> {
   if (!name.trim()) return null;
-  let list = await listCards(locale, { name: name.trim(), "pagination:itemsPerPage": "250" });
+  // Exact print lookup from the verified collector number ("199/165"): runs alongside the name search.
+  const precise =
+    d.number && d.set_total && Number(d.set_total) > 0
+      ? listCards(locale, { localId: normNum(d.number), "set.cardCount.official": String(Number(d.set_total)) }).catch(() => [])
+      : Promise.resolve([]);
+  const [byPrint, byName] = await Promise.all([
+    precise,
+    listCards(locale, { name: name.trim(), "pagination:itemsPerPage": "250" }),
+  ]);
+  const base = name.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  const printHits = byPrint.filter((c) => normNum(c.localId) === normNum(d.number) && (!base || c.name.toLowerCase().includes(base)));
+  if (printHits.length) {
+    const full = (await Promise.all(printHits.slice(0, 4).map((c) => fetchCard(c.id, locale).catch(() => null)))).filter(
+      (c): c is CardSummary => !!c,
+    );
+    if (full.length) return full.sort((a, b) => score(b, d) - score(a, d))[0] ?? null;
+  }
+  let list = byName;
   if (!list.length && locale === "en") {
     const base = name.trim().split(/\s+/)[0];
     if (base && base !== name.trim()) list = await listCards(locale, { name: base, "pagination:itemsPerPage": "250" });

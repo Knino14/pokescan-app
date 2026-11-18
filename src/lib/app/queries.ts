@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getArtistCards, getCard, getCardsByIds, getHomeFeed, getPriceComparison, getRates, getSetDetail } from "@/lib/pokemon/catalog.functions";
+import { getArtistCards, getCard, getCardsByIds, getHomeFeed, getPriceComparison, getRates, getSetDetail, searchCardsFn } from "@/lib/pokemon/catalog.functions";
 import type { Locale } from "@/lib/pokemon/types";
 
 export const homeFeedQuery = () =>
@@ -42,4 +42,11 @@ export const cardBatchQuery = (ids: string[]) =>
     queryKey: ["card-batch", ids.join(",")],
     queryFn: () => getCardsByIds({ data: { ids } }),
     staleTime: 1000 * 60 * 60,
+  });
+
+export const quickSearchQuery = (q: string) =>
+  queryOptions({
+    queryKey: ["quick-search", q.trim().toLowerCase()],
+    queryFn: () => searchCardsFn({ data: { q } }),
+    staleTime: 1000 * 60 * 10,
   });

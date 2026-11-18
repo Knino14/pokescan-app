@@ -9,6 +9,7 @@ import { CardArt, CardThumb } from "@/components/app/card-thumb";
 import { SectionTitle } from "@/components/app/page-header";
 import { Pokeball } from "@/components/app/pokeball";
 import { SetLogo } from "@/components/app/set-logo";
+import { QuickSearch } from "@/components/app/quick-search";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -45,9 +46,12 @@ function Greeting() {
           </Link>
         )}
       </div>
-      <h1 className="mt-6 text-4xl font-bold leading-tight">
+      <div className="-mx-5 mt-5">
+        <QuickSearch />
+      </div>
+      <h1 className="mt-5 text-4xl font-bold leading-tight">
         Hola, {user ? (trainerName ?? "Entrenador") : "Entrenador"}
-        <span className="block bg-gradient-to-r from-primary via-gold to-scanner bg-clip-text text-transparent">¿Qué carta atrapamos hoy?</span>
+        <span className="block text-gradient-pastel">¿Qué carta atrapamos hoy?</span>
       </h1>
       <Link to="/escaner" className="mt-5 block">
         <div className="glass specular flex items-center gap-4 rounded-3xl p-4">

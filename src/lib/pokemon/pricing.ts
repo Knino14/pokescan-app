@@ -32,8 +32,8 @@ export function portfolioValueUsd(
   return cards.reduce((sum, c) => sum + (cardValueUsd(c, source, rates) ?? 0), 0);
 }
 
-export function formatMoney(amount: number, currency: Currency): string {
-  const digits = currency === "JPY" ? 0 : 2;
+export function formatMoney(amount: number, currency: Currency, wholeUnits = false): string {
+  const digits = currency === "JPY" || wholeUnits ? 0 : 2;
   return new Intl.NumberFormat("es-MX", {
     style: "currency",
     currency,
@@ -67,20 +67,57 @@ export function collectionValueUsd(
   return sum;
 }
 
-/** Multipliers over the straight USD→MXN conversion seen at Mexican resellers (shipping/import markup). */
-export const MX_MARKET = { lowFactor: 1.1, highFactor: 1.45, minLow: 5, minHigh: 15 } as const;
+/**
+ * Local Mexican player/community pricing, as multipliers over the straight USD→MXN conversion.
+ * Each profile reflects how the card actually trades in Mexican stores, Facebook groups and Mercado Libre:
+ * bulk sells by the piece at a floor, playable staples carry the strongest local markup (players need
+ * playsets now), promos are scarce locally, and expensive collector cards sit closest to the conversion
+ * because buyers compare them against TCGplayer.
+ */
+export type MxProfile = "bulk" | "staple" | "promo" | "rare" | "standard";
+
+export const MX_PROFILES: Record<MxProfile, { label: string; lowFactor: number; highFactor: number; minLow: number; minHigh: number }> = {
+  bulk: { label: "Común / bulk", lowFactor: 1.2, highFactor: 2, minLow: 5, minHigh: 15 },
+  staple: { label: "Staple jugable", lowFactor: 1.25, highFactor: 1.7, minLow: 10, minHigh: 25 },
+  promo: { label: "Promo", lowFactor: 1.15, highFactor: 1.6, minLow: 15, minHigh: 40 },
+  rare: { label: "Rara / coleccionable", lowFactor: 1.05, highFactor: 1.35, minLow: 20, minHigh: 50 },
+  standard: { label: "Carta estándar", lowFactor: 1.1, highFactor: 1.45, minLow: 5, minHigh: 15 },
+};
+
+const COLLECTOR_RARITY = /double|ultra|illustration|special|hyper|secret|shiny|rainbow|gold|amazing|radiant|crown|ace spec|full art|mega/i;
+const PROMO_SET = /(^|[^a-z])(svp|swshp|smp|xyp|bwp|dpp|np|hgssp|mep|basep|promo)/i;
+
+export function mxProfile(
+  usd: number,
+  card?: Partial<Pick<CardSummary, "rarity" | "category" | "setId" | "name">> | null,
+): MxProfile {
+  const rarity = (card?.rarity ?? "").toLowerCase();
+  if (rarity.includes("promo") || PROMO_SET.test(card?.setId ?? "")) return "promo";
+  if (COLLECTOR_RARITY.test(rarity) || usd >= 25) return "rare";
+  if (usd < 0.5) return "bulk";
+  const trainerOrEnergy = /trainer|entrenador|energy|energ/i.test(card?.category ?? "");
+  const playableRarity = !rarity || /common|uncommon|rare|holo/.test(rarity);
+  if (usd >= 1 && (trainerOrEnergy || playableRarity)) return "staple";
+  return "standard";
+}
 
 function roundMxn(v: number): number {
   const step = v < 100 ? 5 : v < 1000 ? 10 : 50;
   return Math.max(step, Math.round(v / step) * step);
 }
 
-/** Estimated local Mexican secondary-market price range in MXN, or null without a reference price. */
-export function mexicoMarketRangeMxn(usd: number | null | undefined, rates: Rates): { low: number; high: number } | null {
+/** Estimated local Mexican player-market range in MXN for a card, or null without a reference price. */
+export function mexicoMarketRangeMxn(
+  usd: number | null | undefined,
+  rates: Rates,
+  card?: Partial<Pick<CardSummary, "rarity" | "category" | "setId" | "name">> | null,
+): { low: number; high: number; profile: MxProfile; label: string } | null {
   if (usd == null || !(usd > 0)) return null;
+  const profile = mxProfile(usd, card);
+  const f = MX_PROFILES[profile];
   const base = usd * rates.MXN;
-  const low = roundMxn(Math.max(MX_MARKET.minLow, base * MX_MARKET.lowFactor));
-  let high = roundMxn(Math.max(MX_MARKET.minHigh, base * MX_MARKET.highFactor));
+  const low = roundMxn(Math.max(f.minLow, base * f.lowFactor));
+  let high = roundMxn(Math.max(f.minHigh, base * f.highFactor));
   if (high <= low) high = roundMxn(low * 1.2 + 5);
-  return { low, high };
+  return { low, high, profile, label: f.label };
 }

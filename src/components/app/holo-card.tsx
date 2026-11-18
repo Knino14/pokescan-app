@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Smartphone } from "lucide-react";
+import { Smartphone, Sparkles } from "lucide-react";
 import { cardImage } from "@/lib/pokemon/labels";
 import type { HoloTier } from "@/lib/pokemon/holo";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,8 @@ export function HoloCard({
   const frame = useRef<number | null>(null);
   const [needsGyroPermission, setNeedsGyroPermission] = useState(false);
   const [gyroOn, setGyroOn] = useState(false);
+  /** Off = plain artwork with no foil/glare overlays, to inspect the clean print. Tilt keeps working. */
+  const [holoOn, setHoloOn] = useState(true);
 
   const tick = useCallback(() => {
     const c = current.current;
@@ -137,22 +139,47 @@ export function HoloCard({
           ) : (
             <CardArt image={null} name={name} />
           )}
-          {tier === "holo" && <div className="holo-sheen pointer-events-none absolute inset-0" />}
-          {tier === "premium" && (
+          {holoOn && (
             <>
-              <div className="holo-foil pointer-events-none absolute inset-0" />
-              <div className="holo-texture pointer-events-none absolute inset-0" />
-              <div className="holo-sparkle pointer-events-none absolute inset-0" />
+              {tier === "holo" && <div data-holo-layer className="holo-sheen pointer-events-none absolute inset-0" />}
+              {tier === "premium" && (
+                <>
+                  <div data-holo-layer className="holo-foil pointer-events-none absolute inset-0" />
+                  <div data-holo-layer className="holo-texture pointer-events-none absolute inset-0" />
+                  <div data-holo-layer className="holo-sparkle pointer-events-none absolute inset-0" />
+                </>
+              )}
+              <div data-holo-layer className={cn("pointer-events-none absolute inset-0", tier === "none" ? "holo-glare-soft" : "holo-glare")} />
             </>
           )}
-          <div className={cn("pointer-events-none absolute inset-0", tier === "none" ? "holo-glare-soft" : "holo-glare")} />
         </div>
       </div>
-      {needsGyroPermission && (
-        <button type="button" onClick={enableGyro} className="glass inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold">
-          <Smartphone className="size-3.5" /> Activar efecto con giroscopio
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {needsGyroPermission && (
+          <button type="button" onClick={enableGyro} className="glass inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold">
+            <Smartphone className="size-3.5" /> Activar efecto con giroscopio
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setHoloOn((v) => !v)}
+          aria-pressed={holoOn}
+          className={cn(
+            "glass inline-flex items-center gap-2 rounded-full py-1.5 pl-3 pr-1.5 text-xs font-semibold transition-colors",
+            !holoOn && "text-muted-foreground",
+          )}
+        >
+          <Sparkles className={cn("size-3.5 transition-colors", holoOn && "text-gold")} /> Brillo Holo
+          <span
+            className={cn(
+              "tabular rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider transition-colors duration-300",
+              holoOn ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+            )}
+          >
+            {holoOn ? "ON" : "OFF"}
+          </span>
         </button>
-      )}
+      </div>
     </div>
   );
 }

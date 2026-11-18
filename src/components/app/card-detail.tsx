@@ -133,26 +133,27 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
       <WallpaperLayer />
       <div aria-hidden className="energy-wash pointer-events-none fixed inset-0" />
       <div className="relative mx-auto max-w-xl px-5 pb-16">
-        <div className="pt-safe sticky top-0 z-10 -mx-5 flex items-center justify-between bg-background/30 px-5 py-3 backdrop-blur-xl">
+        {/* Transparent header: the wash runs up to the screen edge; only the glass controls sit below the status bar. */}
+        <div className="pointer-events-none sticky top-0 z-10 -mx-5 flex items-center justify-between px-5 pb-3 pt-[calc(env(safe-area-inset-top)+12px)] [&>*]:pointer-events-auto">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={getHd}
               disabled={!image || hdLoading || !!hdSrc}
               aria-label={hdSrc ? "Arte HD descargado" : "Descargar arte en HD"}
-              className="glass relative grid size-10 place-items-center rounded-full disabled:opacity-100"
+              className="glass-strong relative grid size-10 place-items-center rounded-full disabled:opacity-100"
             >
               {hdLoading ? <Loader2 className="size-4 animate-spin" /> : hdSrc ? <Check className="size-4 text-scanner" /> : <Download className="size-4" />}
               {hdSrc && (
                 <span className="absolute -bottom-1 -right-1 rounded-full bg-scanner px-1.5 py-px text-[9px] font-bold leading-tight text-background">HD</span>
               )}
             </button>
-            <DialogPrimitive.Title className="glass rounded-full px-3 py-1.5 text-xs font-semibold">
+            <DialogPrimitive.Title className="glass-strong rounded-full px-3 py-1.5 text-xs font-semibold">
               {input.scan ? "Resultado del escaneo" : "Detalle de carta"}
             </DialogPrimitive.Title>
           </div>
           <DialogPrimitive.Description className="sr-only">Información, visor 3D y precios de la carta</DialogPrimitive.Description>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="glass grid size-10 place-items-center rounded-full">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="glass-strong grid size-10 place-items-center rounded-full">
             <X className="size-5" />
           </button>
         </div>
@@ -183,7 +184,7 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
                 {card.types.map((t) => (
                   <TypeBadge key={t} type={t} />
                 ))}
-                <RarityBadge rarity={card.rarity} />
+                <RarityBadge rarity={card.rarity} name={card.name} />
                 {input.scan?.foil && <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold">{input.scan.foil}</span>}
               </div>
               {card.illustrator && (

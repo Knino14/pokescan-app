@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { LANGUAGES, TYPE_LABELS, rarityLabel, typeToken } from "@/lib/pokemon/labels";
+import { LANGUAGES, TYPE_LABELS, rarityLabel, rarityMark, typeToken } from "@/lib/pokemon/labels";
 import type { LangCode } from "@/lib/pokemon/types";
 
 export function typeVar(type: string | null | undefined): CSSProperties {
@@ -37,10 +37,30 @@ export function LangBadge({ lang, long = false, className }: { lang: LangCode; l
   );
 }
 
-export function RarityBadge({ rarity, className }: { rarity: string | null; className?: string }) {
+/** The printed rarity symbol (●, ◆, ★, silver ☆☆, gold ★/★★/★★★). */
+export function RaritySymbol({ rarity, name, className }: { rarity: string | null | undefined; name?: string | undefined; className?: string }) {
+  const mark = rarityMark(rarity, name);
+  if (!mark) return null;
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-gold", className)}>
-      ✦ {rarityLabel(rarity)}
+    <span
+      aria-hidden
+      className={cn(
+        "inline-block shrink-0 leading-none tracking-[-0.12em]",
+        mark.tone === "gold" ? "rarity-gold" : mark.tone === "silver" ? "rarity-silver" : "text-foreground",
+        mark.glyph === "●" || mark.glyph === "◆" ? "text-[0.8em]" : "",
+        className,
+      )}
+    >
+      {mark.glyph}
+    </span>
+  );
+}
+
+export function RarityBadge({ rarity, name, className }: { rarity: string | null; name?: string | undefined; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-foreground", className)}>
+      <RaritySymbol rarity={rarity} name={name} className="text-[13px]" />
+      {rarityLabel(rarity)}
     </span>
   );
 }

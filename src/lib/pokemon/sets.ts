@@ -1,7 +1,17 @@
 /** Pure helpers for set checklists (ETB player's guide view). */
+import deltaReignLogo from "@/assets/delta-reign-logo.webp.asset.json";
 
 /** Sets pinned at the start of "Nuevas Expansiones", even when TCGdex has no logo for them yet. */
 export const FEATURED_SET_IDS = ["30th"] as const;
+
+/**
+ * Official logos for sets whose TCGdex record has no `logo` yet. 30th Celebration's artwork already lives on
+ * the TCGdex asset CDN (PNG only); Delta Reign's official logo is bundled as an app asset.
+ */
+export const SET_LOGO_FALLBACKS: Record<string, string> = {
+  "30th": "https://assets.tcgdex.net/en/me/30th/logo.png",
+  me06: deltaReignLogo.url,
+};
 
 function parts(localId: string): { pureNumber: boolean; prefix: string; n: number } {
   const id = localId.trim();

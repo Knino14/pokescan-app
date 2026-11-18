@@ -34,7 +34,7 @@ function Greeting() {
   const { user } = useAuth();
   const { trainerName } = useSettings();
   return (
-    <header className="pt-safe px-5 pt-6">
+    <header className="pt-safe-6 px-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Pokeball className="size-7" />

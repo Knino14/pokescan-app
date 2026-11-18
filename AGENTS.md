@@ -51,3 +51,6 @@ use the editor.
 - Scan matching first looks up the exact print by collector number + official set size (`set.cardCount.official` TCGdex filter) before the name search, since that is both faster and more precise.
 - Inicio quick search parses text with `parseCardQuery` (`src/lib/pokemon/search.ts`, tested) and queries TCGdex through `searchCardsFn`; collector numbers are compared with `normCollectorNumber` because TCGdex `localId` filters are substring matches.
 - The card detail dialog uses a near-opaque overlay and re-renders `WallpaperLayer` inside itself, so the wallpaper stays visible without the page behind bleeding through.
+- Sets missing a TCGdex `logo` get official artwork from `SET_LOGO_FALLBACKS` (`src/lib/pokemon/sets.ts`), applied in `toSetSummary` / `normalizeCard`; TCGdex-hosted PNGs are linked directly, other logos are bundled as app assets.
+- Rarity symbols come from `rarityMark` (`src/lib/pokemon/labels.ts`, tested in `rarity.test.ts`) and render through `RaritySymbol` / `RarityBadge`; never hardcode a glyph next to a rarity label.
+- Top safe-area padding uses `pt-safe-<n>` (status bar + spacing in one property); never combine `pt-safe` with another `pt-*` on the same element.

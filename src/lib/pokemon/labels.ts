@@ -33,7 +33,7 @@ export function typeToken(type: string | undefined | null): string {
 
 const RARITY_LABELS: Record<string, string> = {
   common: "Común",
-  uncommon: "Poco común",
+  uncommon: "Infrecuente",
   rare: "Rara",
   "rare holo": "Rara holo",
   "holo rare": "Rara holo",
@@ -61,6 +61,33 @@ const RARITY_LABELS: Record<string, string> = {
 export function rarityLabel(rarity: string | null | undefined): string {
   if (!rarity) return "Sin rareza";
   return RARITY_LABELS[rarity.toLowerCase()] ?? rarity;
+}
+
+export type RarityTone = "plain" | "silver" | "gold";
+export interface RarityMark {
+  glyph: string;
+  tone: RarityTone;
+}
+
+const SUFFIX_RULE_BOX = /(\s|-)(ex|EX|GX|V|VMAX|VSTAR|V-UNION)$/;
+
+/**
+ * Printed Pokémon TCG rarity symbol (Scarlet & Violet / Sword & Shield):
+ * ● Common · ◆ Uncommon · ★ Rare/Holo · ☆☆ silver Double/Ultra Rare (ex, V…) ·
+ * gold ★ Illustration Rare · gold ★★ Special Illustration / Secret Rare · gold ★★★ Hyper Rare.
+ */
+export function rarityMark(rarity: string | null | undefined, name = ""): RarityMark | null {
+  const r = (rarity ?? "").trim().toLowerCase();
+  if (!r || r === "none") return null;
+  if (r === "common") return { glyph: "●", tone: "plain" };
+  if (r === "uncommon") return { glyph: "◆", tone: "plain" };
+  if (/hyper|crown|gold/.test(r)) return { glyph: "★★★", tone: "gold" };
+  if (/special illustration|secret|shiny ultra/.test(r)) return { glyph: "★★", tone: "gold" };
+  if (/illustration|shiny/.test(r)) return { glyph: "★", tone: "gold" };
+  if (/double|ultra|full art|ace spec|radiant|amazing|lv\.x|prime|legend|break|\bv\b|vmax|vstar|\bgx\b|\bex\b/.test(r))
+    return { glyph: "☆☆", tone: "silver" };
+  if (SUFFIX_RULE_BOX.test(name.trim())) return { glyph: "☆☆", tone: "silver" };
+  return { glyph: "★", tone: "plain" };
 }
 
 export const LANGUAGES: Record<LangCode, string> = {

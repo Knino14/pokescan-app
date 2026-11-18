@@ -8,6 +8,7 @@ import { useMoney } from "@/lib/app/money";
 import { useCardDetail } from "@/components/app/card-detail";
 import { CardArt } from "@/components/app/card-thumb";
 import { SetLogo } from "@/components/app/set-logo";
+import { RaritySymbol } from "@/components/app/badges";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { chunk, formatSetNumber } from "@/lib/pokemon/sets";
@@ -92,7 +93,7 @@ function ExplorerPage() {
 
   return (
     <div className="pb-4">
-      <div className="pt-safe px-5 pt-6">
+      <div className="pt-safe-6 px-5">
         <Link to="/" className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold">
           <ArrowLeft className="size-3.5" /> Inicio
         </Link>
@@ -159,7 +160,10 @@ function ExplorerPage() {
                 <p className="truncate text-xs font-semibold">{c.name}</p>
                 {full ? (
                   <div className="flex items-center justify-between gap-1">
-                    <span className="truncate text-[10px] text-gold">✦ {rarityLabel(full.rarity)}</span>
+                    <span className="flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
+                      <RaritySymbol rarity={full.rarity} name={full.name} />
+                      <span className="truncate">{rarityLabel(full.rarity)}</span>
+                    </span>
                     <span className="tabular shrink-0 text-[10px] font-bold">{fmtCard(full)}</span>
                   </div>
                 ) : (
@@ -189,7 +193,16 @@ function ExplorerPage() {
                 <CardArt image={c.image} name={c.name} className="w-8 shrink-0 rounded-sm" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{c.name}</span>
-                  <span className="block truncate text-[11px] text-gold">{full ? `✦ ${rarityLabel(full.rarity)}` : " "}</span>
+                  <span className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
+                    {full ? (
+                      <>
+                        <RaritySymbol rarity={full.rarity} name={full.name} />
+                        <span className="truncate">{rarityLabel(full.rarity)}</span>
+                      </>
+                    ) : (
+                      " "
+                    )}
+                  </span>
                 </span>
                 <span className="tabular shrink-0 text-xs font-bold">{full ? fmtCard(full) : <Skeleton className="h-3 w-12" />}</span>
               </button>

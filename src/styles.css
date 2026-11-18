@@ -122,6 +122,10 @@
   --success: oklch(0.62 0.12 165);
   --lavender: oklch(0.66 0.11 295);
   --mint: oklch(0.72 0.11 165);
+  --rarity-silver-hi: oklch(0.82 0.01 260);
+  --rarity-silver-lo: oklch(0.55 0.015 260);
+  --rarity-gold-hi: oklch(0.86 0.13 90);
+  --rarity-gold-lo: oklch(0.62 0.13 65);
 
   --aurora-1: oklch(0.9 0.06 25 / 0.65);
   --aurora-2: oklch(0.9 0.05 235 / 0.7);
@@ -184,6 +188,10 @@
   --success: oklch(0.82 0.11 165);
   --lavender: oklch(0.8 0.09 295);
   --mint: oklch(0.84 0.1 165);
+  --rarity-silver-hi: oklch(0.98 0.005 260);
+  --rarity-silver-lo: oklch(0.72 0.015 260);
+  --rarity-gold-hi: oklch(0.93 0.12 95);
+  --rarity-gold-lo: oklch(0.75 0.13 70);
 
   --aurora-1: oklch(0.55 0.1 20 / 0.32);
   --aurora-2: oklch(0.55 0.09 240 / 0.38);
@@ -199,6 +207,8 @@
   }
   html {
     -webkit-tap-highlight-color: transparent;
+    /* Same colour behind the iOS status bar and on overscroll, so the top edge never shows a seam. */
+    background-color: var(--color-background);
   }
   body {
     background-color: var(--color-background);
@@ -302,6 +312,28 @@
 
 @utility pt-safe {
   padding-top: max(env(safe-area-inset-top), 0.75rem);
+}
+
+/* Status-bar height + a spacing step, in one property (pt-safe + pt-6 on the same element would conflict). */
+@utility pt-safe-* {
+  padding-top: calc(env(safe-area-inset-top, 0px) + var(--spacing) * --value(integer));
+}
+
+/* Official TCG rarity marks: silver for Double/Ultra Rare, gold for Illustration / SIR / Hyper. */
+@utility rarity-silver {
+  background: linear-gradient(180deg, var(--rarity-silver-hi), var(--rarity-silver-lo));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 1px color-mix(in oklab, var(--foreground) 45%, transparent));
+}
+
+@utility rarity-gold {
+  background: linear-gradient(180deg, var(--rarity-gold-hi), var(--rarity-gold-lo));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 2px color-mix(in oklab, var(--gold) 55%, transparent));
 }
 
 /* Holographic card viewer */

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export function PageHeader({ eyebrow, title, action }: { eyebrow?: string; title: ReactNode; action?: ReactNode }) {
   return (
-    <header className="pt-safe flex items-end justify-between gap-4 px-5 pb-4 pt-6">
+    <header className="pt-safe-6 flex items-end justify-between gap-4 px-5 pb-4">
       <div className="min-w-0">
         {eyebrow && <p className="text-xs font-semibold uppercase tracking-[0.2em] text-scanner">{eyebrow}</p>}
         <h1 className="mt-1 truncate text-3xl font-bold">{title}</h1>

@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { cardImage } from "@/lib/pokemon/labels";
-import { LangBadge, typeVar } from "./badges";
+import { LangBadge, RaritySymbol, typeVar } from "./badges";
 import type { CardSummary, LangCode } from "@/lib/pokemon/types";
 import { useMoney } from "@/lib/app/money";
 import { Pokeball } from "./pokeball";
@@ -64,9 +64,12 @@ export function CardThumb({
       </div>
       <div className="mt-2 px-1">
         <p className="truncate text-sm font-semibold">{card.name}</p>
-        <p className="truncate text-xs text-muted-foreground">
-          {card.setName} · {card.number}
-          {card.setTotal ? `/${card.setTotal}` : ""}
+        <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+          <RaritySymbol rarity={card.rarity} name={card.name} className="text-[11px]" />
+          <span className="truncate">
+            {card.setName} · {card.number}
+            {card.setTotal ? `/${card.setTotal}` : ""}
+          </span>
         </p>
       </div>
     </button>

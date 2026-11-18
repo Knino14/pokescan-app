@@ -1,5 +1,5 @@
 import type { CardSummary, Locale, SetChecklistCard, SetDetail, SetSummary } from "./types";
-import { FEATURED_SET_IDS, sortByLocalId } from "./sets";
+import { FEATURED_SET_IDS, SET_LOGO_FALLBACKS, sortByLocalId } from "./sets";
 
 const BASE = "https://api.tcgdex.net/v2";
 
@@ -62,7 +62,7 @@ export function normalizeCard(raw: Raw, locale: Locale): CardSummary {
     image: raw.image ?? null,
     setId: String(set.id ?? ""),
     setName: String(set.name ?? ""),
-    setLogo: set.logo ? `${set.logo}.webp` : null,
+    setLogo: set.logo ? `${set.logo}.webp` : (SET_LOGO_FALLBACKS[String(set.id ?? "")] ?? null),
     number: String(raw.localId ?? ""),
     setTotal: num(set.cardCount?.official) ?? num(set.cardCount?.total),
     rarity: raw.rarity ?? null,
@@ -101,7 +101,7 @@ function toSetSummary(s: Raw, featured: boolean): SetSummary {
   return {
     id: String(s.id),
     name: String(s.name),
-    logo: s.logo ? `${s.logo}.webp` : null,
+    logo: s.logo ? `${s.logo}.webp` : (SET_LOGO_FALLBACKS[String(s.id)] ?? null),
     symbol: s.symbol ? `${s.symbol}.webp` : null,
     total: num(s.cardCount?.total),
     official: num(s.cardCount?.official),

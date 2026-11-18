@@ -253,7 +253,7 @@ function Scanner() {
       </div>
 
       {/* Top bar */}
-      <div className="pt-safe absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-5 pt-5">
+      <div className="pt-safe-5 absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-5">
         <div className="glass-strong rounded-2xl px-4 py-2.5">
           <p className="font-display text-sm font-bold">Escáner</p>
           <p className="text-[11px] text-muted-foreground">{busy ? (STEPS.find((s) => s.step === step)?.label ?? "Listo") + "…" : "Encuadra la carta dentro del marco"}</p>

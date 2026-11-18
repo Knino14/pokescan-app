@@ -12,7 +12,7 @@ import { AddToBinderButton } from "./add-to-binder";
 import { PokedexCard } from "./pokedex-card";
 import { useSettings } from "@/lib/app/settings";
 import { LangBadge, RarityBadge, TypeBadge, typeVar } from "./badges";
-import { cardQuery, comparisonQuery } from "@/lib/app/queries";
+import { cardQuery, comparisonQuery, mexicoMarketQuery } from "@/lib/app/queries";
 import { useMoney } from "@/lib/app/money";
 import { useLibrary } from "@/lib/app/library";
 import { LANGUAGES, cardImage } from "@/lib/pokemon/labels";
@@ -88,6 +88,9 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   const tier = holoTier(card?.rarity, card?.name ?? "", input.scan?.foil);
   const qty = card ? ownedQty(lib.owned, card.id) : 1;
   const mx = mexicoMarketRangeMxn(valueUsd, rates, card);
+  // Live Mercado Libre MX listings; the estimate above is only the fallback when none come back.
+  const mlQ = useQuery({ ...mexicoMarketQuery(card ?? { id: input.id, name: "", number: "", setTotal: null }, language), enabled: !!card });
+  const live = mlQ.data?.range ?? null;
 
   // HD artwork: standard image by default; HD only once downloaded (kept in the HD cache).
   const [hdSrc, setHdSrc] = useState<string | null>(null);
@@ -312,10 +315,28 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
                   </p>
                   <p className="text-xs text-muted-foreground">Referencia de jugadores</p>
                 </div>
-                {mx && (
-                  <span className="shrink-0 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">{mx.label}</span>
+                {live ? (
+                  <span className="shrink-0 rounded-full bg-success/20 px-2.5 py-1 text-[11px] font-semibold text-success">En vivo</span>
+                ) : (
+                  mx && <span className="shrink-0 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">{mx.label}</span>
                 )}
               </div>
+              {live ? (
+                <>
+                  <p className="mt-2 text-xs font-semibold">Rango en México (Mercado Libre MX)</p>
+                  <p className="font-display text-2xl font-bold">
+                    <span className="whitespace-nowrap">{formatMoney(live.min, "MXN", true)}</span> –{" "}
+                    <span className="whitespace-nowrap">{formatMoney(live.max, "MXN", true)}</span>
+                  </p>
+                  <p className="tabular mt-1 text-xs text-muted-foreground">
+                    Mediana {formatMoney(live.median, "MXN", true)} · {live.count} {live.count === 1 ? "publicación activa" : "publicaciones activas"}
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                    Precios de vendedores en Mercado Libre MX, sin lotes, producto sellado ni códigos digitales. Compara con ventas reales:
+                  </p>
+                </>
+              ) : (
+                <>
               <p className="mt-2 font-display text-2xl font-bold">
                 {mx ? (
                   <>
@@ -327,17 +348,20 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
                 )}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                {mlQ.isLoading ? "Buscando publicaciones en Mercado Libre MX… " : "Mercado Libre MX no devolvió publicaciones activas, así que mostramos una estimación. "}
                 {mx?.profile === "staple"
-                  ? "Estimación: las cartas jugables se pagan más en tiendas y grupos locales porque los jugadores buscan sus 4 copias."
+                  ? "Las cartas jugables se pagan más en tiendas y grupos locales porque los jugadores buscan sus 4 copias."
                   : mx?.profile === "promo"
-                    ? "Estimación: las promos llegan poco a México y suelen venderse por encima de la conversión del dólar."
+                    ? "Las promos llegan poco a México y suelen venderse por encima de la conversión del dólar."
                     : mx?.profile === "rare"
-                      ? "Estimación: las cartas de colección se cotizan cerca de TCGplayer, más el envío e importación."
+                      ? "Las cartas de colección se cotizan cerca de TCGplayer, más el envío e importación."
                       : mx?.profile === "bulk"
-                        ? "Estimación: las comunes se venden por pieza o por lote a un precio mínimo."
-                        : "Estimación sobre la conversión del dólar con el margen típico de envío e importación."}{" "}
+                        ? "Las comunes se venden por pieza o por lote a un precio mínimo."
+                        : "Calculada sobre la conversión del dólar con el margen típico de envío e importación."}{" "}
                 Compara con ventas reales:
               </p>
+                </>
+              )}
               <div className="mt-3 flex flex-wrap gap-2">
                 {[
                   { label: "Mercado Libre MX", href: mercadoLibreUrl(card, language) },

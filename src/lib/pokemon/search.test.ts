@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normCollectorNumber, parseCardQuery } from "./search";
-import { ebaySoldUrl, priceChartingUrl } from "./market";
+import { ebaySoldUrl, mercadoLibreUrl, priceChartingUrl } from "./market";
 
 describe("quick search parsing", () => {
   it("searches by name only", () => {
@@ -29,5 +29,15 @@ describe("market links", () => {
   });
   it("marks Japanese prints on PriceCharting", () => {
     expect(priceChartingUrl(card, "JP")).toContain("japanese");
+  });
+  it("builds working, fully encoded links for all three stores", () => {
+    expect(mercadoLibreUrl(card, "ES")).toBe("https://listado.mercadolibre.com.mx/pokemon-charizard-ex-199-165-espanol");
+    expect(ebaySoldUrl(card, "EN")).toBe("https://www.ebay.com/sch/i.html?_nkw=pokemon%20Charizard%20ex%20199%2F165%20english&LH_Sold=1&LH_Complete=1");
+    expect(priceChartingUrl(card, "EN")).toBe("https://www.pricecharting.com/search-products?q=pokemon%20Charizard%20ex%20199%2F165&type=prices");
+  });
+  it("encodes names with symbols", () => {
+    const odd = { name: "Farfetch'd & Mr. Mime δ", number: "TG05", setTotal: null };
+    expect(mercadoLibreUrl(odd, "EN")).toBe("https://listado.mercadolibre.com.mx/pokemon-farfetch-d-mr-mime-tg05-ingles");
+    expect(new URL(ebaySoldUrl(odd, "EN")).searchParams.get("_nkw")).toBe("pokemon Farfetch'd & Mr. Mime δ TG05 english");
   });
 });

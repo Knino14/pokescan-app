@@ -107,3 +107,13 @@ export interface Binder {
   createdAt: string;
   cards: SavedCard[];
 }
+
+/** One search result from the TCGdex catalog (name / collector-number search). */
+export interface CatalogHit {
+  id: string;
+  name: string;
+  number: string;
+  setId: string;
+  setName: string;
+  image: string | null;
+}

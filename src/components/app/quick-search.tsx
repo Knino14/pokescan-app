@@ -1,15 +1,22 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Search, X } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ChevronRight, Loader2, Search, X } from "lucide-react";
 import { quickSearchQuery } from "@/lib/app/queries";
 import { useCardDetail } from "./card-detail";
 import { CardArt } from "./card-thumb";
+import { DidYouMean } from "./did-you-mean";
 
 /** Apple-style search field on Inicio: any card by name or collector number, straight from TCGdex. */
 export function QuickSearch() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const { openCard } = useCardDetail();
+  const navigate = useNavigate();
+  const showAll = (query: string) => {
+    const v = query.trim();
+    if (v) navigate({ to: "/buscar", search: { q: v } });
+  };
 
   useEffect(() => {
     const t = setTimeout(() => setQ(text.trim()), 320);
@@ -23,7 +30,14 @@ export function QuickSearch() {
 
   return (
     <div className="px-5">
-      <div role="search" className="glass flex h-11 items-center gap-2 rounded-full px-4 transition-shadow focus-within:ring-2 focus-within:ring-ring/60">
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          (document.activeElement as HTMLElement | null)?.blur();
+          showAll(text);
+        }}
+        className="glass flex h-11 items-center gap-2 rounded-full px-4 transition-shadow focus-within:ring-2 focus-within:ring-ring/60">
         <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <input
           type="search"
@@ -44,7 +58,7 @@ export function QuickSearch() {
             </button>
           )
         )}
-      </div>
+      </form>
 
       {showPanel && (
         <div className="glass specular mt-3 rounded-3xl p-3" aria-live="polite">
@@ -53,12 +67,26 @@ export function QuickSearch() {
           ) : search.data?.error ? (
             <p className="px-1 py-2 text-sm text-muted-foreground">{search.data.error}</p>
           ) : hits.length === 0 ? (
-            <p className="px-1 py-2 text-sm text-muted-foreground">Sin resultados. Prueba con el nombre en inglés o “199/165”.</p>
+            <div className="space-y-2 px-1 py-2">
+              <p className="text-sm text-muted-foreground">Sin resultados. Prueba con el nombre en inglés o “199/165”.</p>
+              <DidYouMean
+                text={q}
+                onPick={(fixed) => {
+                  setText(fixed);
+                  showAll(fixed);
+                }}
+              />
+            </div>
           ) : (
             <>
-              <p className="mb-2 px-1 text-xs text-muted-foreground">
-                {hits.length === 24 ? "Más de 24" : hits.length} {hits.length === 1 ? "resultado" : "resultados"}
-              </p>
+              <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                <p className="tabular text-xs text-muted-foreground">
+                  {search.data?.total ?? hits.length} {(search.data?.total ?? hits.length) === 1 ? "resultado" : "resultados"}
+                </p>
+                <button type="button" onClick={() => showAll(q)} className="inline-flex items-center gap-0.5 text-xs font-semibold text-primary">
+                  Ver todas <ChevronRight className="size-3.5" />
+                </button>
+              </div>
               <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto pb-1">
                 {hits.map((h) => (
                   <button

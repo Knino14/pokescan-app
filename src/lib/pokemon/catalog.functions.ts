@@ -97,36 +97,31 @@ export const getArtistCards = createServerFn({ method: "GET" })
     }
   });
 
-export interface QuickSearchHit {
-  id: string;
-  name: string;
-  number: string;
-  setId: string;
-  image: string | null;
-}
+export type { CatalogHit as QuickSearchHit } from "./types";
 
 /** Inicio quick search: any card by name and/or collector number ("charizard 199/165", "TG05"). */
 export const searchCardsFn = createServerFn({ method: "GET" })
   .validator((input: { q: string }) => z.object({ q: z.string().trim().min(1).max(60) }).parse(input))
-  .handler(async ({ data }): Promise<{ hits: QuickSearchHit[]; error: string | null }> => {
-    const { parseCardQuery, normCollectorNumber } = await import("./search");
-    const q = parseCardQuery(data.q);
-    if (!q.name && !q.number) return { hits: [], error: null };
-    const params: Record<string, string> = { "pagination:itemsPerPage": q.name ? "120" : "250" };
-    if (q.name) params["name"] = q.name;
-    if (q.typed) params["localId"] = /^\d+$/.test(q.typed) ? String(Number(q.typed)) : q.typed;
-    if (q.total) params["set.cardCount.official"] = q.total;
+  .handler(async ({ data }) => {
+    const { searchCatalog } = await import("./search.server");
     try {
-      let list = await listCards("en", params);
-      if (q.number) list = list.filter((c) => normCollectorNumber(c.localId) === q.number);
-      const hits = list
-        .filter((c) => c.image)
-        .reverse()
-        .slice(0, 24)
-        .map((c) => ({ id: c.id, name: c.name, number: c.localId, setId: c.id.slice(0, c.id.lastIndexOf("-")), image: c.image ?? null }));
-      return { hits, error: null };
+      const { hits, total } = await searchCatalog(data.q, 24);
+      return { hits, total, error: null as string | null };
     } catch {
-      return { hits: [], error: "No pudimos buscar en el catálogo. Inténtalo de nuevo." };
+      return { hits: [], total: 0, error: "No pudimos buscar en el catálogo. Inténtalo de nuevo." as string | null };
+    }
+  });
+
+/** Full-screen results: every card matching the search (up to 400), newest sets first. */
+export const searchAllCardsFn = createServerFn({ method: "GET" })
+  .validator((input: { q: string }) => z.object({ q: z.string().trim().min(1).max(60) }).parse(input))
+  .handler(async ({ data }) => {
+    const { searchCatalog } = await import("./search.server");
+    try {
+      const { hits, total } = await searchCatalog(data.q, null);
+      return { hits, total, error: null as string | null };
+    } catch {
+      return { hits: [], total: 0, error: "No pudimos buscar en el catálogo. Inténtalo de nuevo." as string | null };
     }
   });
 

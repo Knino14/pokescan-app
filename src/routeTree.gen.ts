@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AjustesRouteImport } from './routes/ajustes'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BuscarRouteImport } from './routes/buscar'
 import { Route as ColeccionesRouteImport } from './routes/colecciones'
 import { Route as EscanerRouteImport } from './routes/escaner'
 import { Route as HistorialRouteImport } from './routes/historial'
@@ -32,6 +33,11 @@ const AjustesRoute = AjustesRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuscarRoute = BuscarRouteImport.update({
+  id: '/buscar',
+  path: '/buscar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ColeccionesRoute = ColeccionesRouteImport.update({
@@ -69,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ajustes': typeof AjustesRoute
   '/auth': typeof AuthRoute
+  '/buscar': typeof BuscarRoute
   '/colecciones': typeof ColeccionesRoute
   '/escaner': typeof EscanerRoute
   '/historial': typeof HistorialRoute
@@ -80,6 +87,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ajustes': typeof AjustesRoute
   '/auth': typeof AuthRoute
+  '/buscar': typeof BuscarRoute
   '/colecciones': typeof ColeccionesRoute
   '/escaner': typeof EscanerRoute
   '/historial': typeof HistorialRoute
@@ -92,6 +100,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/ajustes': typeof AjustesRoute
   '/auth': typeof AuthRoute
+  '/buscar': typeof BuscarRoute
   '/colecciones': typeof ColeccionesRoute
   '/escaner': typeof EscanerRoute
   '/historial': typeof HistorialRoute
@@ -105,6 +114,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ajustes'
     | '/auth'
+    | '/buscar'
     | '/colecciones'
     | '/escaner'
     | '/historial'
@@ -116,6 +126,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ajustes'
     | '/auth'
+    | '/buscar'
     | '/colecciones'
     | '/escaner'
     | '/historial'
@@ -127,6 +138,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ajustes'
     | '/auth'
+    | '/buscar'
     | '/colecciones'
     | '/escaner'
     | '/historial'
@@ -139,6 +151,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AjustesRoute: typeof AjustesRoute
   AuthRoute: typeof AuthRoute
+  BuscarRoute: typeof BuscarRoute
   ColeccionesRoute: typeof ColeccionesRoute
   EscanerRoute: typeof EscanerRoute
   HistorialRoute: typeof HistorialRoute
@@ -168,6 +181,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/buscar': {
+      id: '/buscar'
+      path: '/buscar'
+      fullPath: '/buscar'
+      preLoaderRoute: typeof BuscarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/colecciones': {
@@ -219,6 +239,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AjustesRoute: AjustesRoute,
   AuthRoute: AuthRoute,
+  BuscarRoute: BuscarRoute,
   ColeccionesRoute: ColeccionesRoute,
   EscanerRoute: EscanerRoute,
   HistorialRoute: HistorialRoute,

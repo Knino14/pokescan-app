@@ -20,3 +20,8 @@
 - [x] 1. Blurred backdrop of the open card's art inside the detail (global wallpaper untouched)
 - [x] 2. Ficha Pokédex (PokéAPI, Spanish) above the save buttons; hidden for Trainer/Energy
 - [x] 3. Ajustes: auto HD download (off) and holo effect default (on), saved with preferences
+
+## Mercado MX, búsqueda difusa y resultados completos
+- [x] 1. Mercado Libre MX live range (min/median/max + count) with estimate fallback; store links encoded and tested
+- [x] 2. "¿Quisiste decir…?" pill from PokéAPI species names (Levenshtein)
+- [x] 3. Full-screen `/buscar` results: all cards, count, set/rarity filters, opens card detail

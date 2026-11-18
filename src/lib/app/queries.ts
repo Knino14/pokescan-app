@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
-import { getArtistCards, getCard, getCardsByIds, getHomeFeed, getPriceComparison, getRates, getSetDetail, searchCardsFn } from "@/lib/pokemon/catalog.functions";
-import type { Locale } from "@/lib/pokemon/types";
+import { getArtistCards, getCard, getCardsByIds, getHomeFeed, getPriceComparison, getRates, getSetDetail, searchAllCardsFn, searchCardsFn } from "@/lib/pokemon/catalog.functions";
+import { getMexicoMarketFn } from "@/lib/pokemon/market.functions";
+import type { LangCode, Locale } from "@/lib/pokemon/types";
 
 export const homeFeedQuery = () =>
   queryOptions({ queryKey: ["home-feed"], queryFn: () => getHomeFeed(), staleTime: 1000 * 60 * 30 });
@@ -49,4 +50,19 @@ export const quickSearchQuery = (q: string) =>
     queryKey: ["quick-search", q.trim().toLowerCase()],
     queryFn: () => searchCardsFn({ data: { q } }),
     staleTime: 1000 * 60 * 10,
+  });
+
+export const searchAllQuery = (q: string) =>
+  queryOptions({
+    queryKey: ["search-all", q.trim().toLowerCase()],
+    queryFn: () => searchAllCardsFn({ data: { q } }),
+    staleTime: 1000 * 60 * 10,
+  });
+
+export const mexicoMarketQuery = (card: { id: string; name: string; number: string; setTotal: number | null }, lang: LangCode) =>
+  queryOptions({
+    queryKey: ["mx-market", card.id, lang],
+    queryFn: () => getMexicoMarketFn({ data: { name: card.name, number: card.number, setTotal: card.setTotal, lang } }),
+    staleTime: 1000 * 60 * 30,
+    retry: false,
   });

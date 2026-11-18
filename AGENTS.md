@@ -47,9 +47,9 @@ use the editor.
 - The scanner calls `scanCard` with `withPrices: false` and loads prices itself, so its 3-step progress bar reflects real work instead of a timer.
 - Foil effects are chosen by `holoTier` (`src/lib/pokemon/holo.ts`, tested): none / holo sheen / premium foil.
 - Card detail shows standard (`low`) artwork; HD is downloaded on demand into Cache Storage (`src/lib/app/hd-cache.ts`), kept separate from the in-memory catalog cache so Ajustes can clear each independently.
-- The Mexico secondary-market range is a heuristic (`mexicoMarketRangeMxn` / `mxProfile` in `pricing.ts`, per-profile markup over the USD→MXN conversion, tested in `valuation.test.ts`) shown as an estimate, plus search links built in `src/lib/pokemon/market.ts`; there is no live Mercado Libre/eBay/PriceCharting price feed.
+- Mexico market: card detail asks Mercado Libre MX via `getMexicoMarketFn` (filtering in tested `mlmarket.ts`; ML's search API mostly answers 403, remembered 10 min) and falls back to the `mexicoMarketRangeMxn` heuristic in `pricing.ts`.
 - Scan matching first looks up the exact print by collector number + official set size (`set.cardCount.official` TCGdex filter) before the name search, since that is both faster and more precise.
-- Inicio quick search parses text with `parseCardQuery` (`src/lib/pokemon/search.ts`, tested) and queries TCGdex through `searchCardsFn`; collector numbers are compared with `normCollectorNumber` because TCGdex `localId` filters are substring matches.
+- Card search (Inicio inline + `/buscar` full screen) runs `searchCatalog` (`search.server.ts`) on `parseCardQuery`; zero-hit typos get `suggestQuery` (`fuzzy.ts`, tested) over PokéAPI species names.
 - The card detail dialog uses a near-opaque overlay and re-renders `WallpaperLayer` inside itself, so the wallpaper stays visible without the page behind bleeding through.
 - Sets missing a TCGdex `logo` get official artwork from `SET_LOGO_FALLBACKS` (`src/lib/pokemon/sets.ts`), applied in `toSetSummary` / `normalizeCard`; TCGdex-hosted PNGs are linked directly, other logos are bundled as app assets.
 - Rarity symbols come from `rarityMark` (`src/lib/pokemon/labels.ts`, tested in `rarity.test.ts`) and render through `RaritySymbol` / `RarityBadge`; never hardcode a glyph next to a rarity label.

@@ -2,7 +2,8 @@ import { type Context, createContext, useCallback, useContext, useEffect, useSta
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BookmarkPlus, Brush, Check, Download, ExternalLink, Loader2, Minus, Plus, ScanLine, X } from "lucide-react";
+import { BookmarkPlus, Brush, Camera, Check, Download, ExternalLink, Globe, Loader2, Minus, Plus, ScanLine, X } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,7 +16,8 @@ import { LangBadge, RarityBadge, TypeBadge, typeVar } from "./badges";
 import { cardQuery, comparisonQuery, mexicoMarketQuery } from "@/lib/app/queries";
 import { useMoney } from "@/lib/app/money";
 import { useLibrary } from "@/lib/app/library";
-import { LANGUAGES, cardImage } from "@/lib/pokemon/labels";
+import { LANGUAGES, cardImage, hdCandidates } from "@/lib/pokemon/labels";
+import { getReferenceArt } from "@/lib/pokemon/catalog.functions";
 import { eurToUsd, formatMoney, mexicoMarketRangeMxn, ownedQty } from "@/lib/pokemon/pricing";
 import { holoTier } from "@/lib/pokemon/holo";
 import { ebaySoldUrl, mercadoLibreUrl, priceChartingUrl } from "@/lib/pokemon/market";
@@ -28,6 +30,8 @@ export interface OpenCardInput {
   snapshot?: CardSummary;
   language?: LangCode;
   scan?: { confidence: number; foil: string | null };
+  /** The user's own cropped scan photo (data URL): shown when the card has no artwork that loads. */
+  photo?: string | undefined;
 }
 
 // One context instance across hot module reloads (see settings.tsx).
@@ -68,7 +72,10 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   const compQ = useQuery(comparisonQuery(input.id, input.locale));
   const { rates } = useMoney();
   const { settings } = useSettings();
-  const card = cardQ.data ?? input.snapshot ?? null;
+  // Keep the snapshot's stand-in art (English reference or scan photo) when the fresh catalog data has no image.
+  const base = cardQ.data ?? input.snapshot ?? null;
+  const snapArt = input.snapshot?.image ? input.snapshot : null;
+  const card = base && !base.image && snapArt ? { ...base, image: snapArt.image, imageSource: snapArt.imageSource ?? null } : base;
   const language: LangCode = input.language ?? (input.locale === "ja" ? "JP" : "EN");
   const [saved, setSaved] = useState(false);
 
@@ -95,19 +102,48 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   // HD artwork: standard image by default; HD only once downloaded (kept in the HD cache).
   const [hdSrc, setHdSrc] = useState<string | null>(null);
   const [hdLoading, setHdLoading] = useState(false);
-  const image = card?.image ?? null;
+  /** No file above the standard image exists for this exact card: it is already the maximum quality. */
+  const [hdMax, setHdMax] = useState(false);
+  // Artwork fallbacks: a Japanese print whose own image fails borrows the exact same card's English art;
+  // if there is none, the scan photo (or the silhouette) is shown by HoloCard.
+  const fetchRefArt = useServerFn(getReferenceArt);
+  const [refArt, setRefArt] = useState<string | null>(null);
+  const [refTried, setRefTried] = useState(false);
+  const [artFailed, setArtFailed] = useState(false);
+  const image = refArt ?? card?.image ?? null;
   const autoHd = settings.autoHd;
+  const onArtError = async () => {
+    if (hdSrc) {
+      setHdSrc(null); // a broken HD file falls back to the standard image of the same card
+      return;
+    }
+    if (card?.locale === "ja" && !refTried && card.imageSource !== "en") {
+      setRefTried(true);
+      const u = await fetchRefArt({ data: { id: card.id, locale: "ja" } }).catch(() => null);
+      if (u) {
+        setRefArt(u);
+        return;
+      }
+    }
+    setArtFailed(true);
+  };
+  const artIsRef = !artFailed && (!!refArt || card?.imageSource === "en");
+  const artIsPhoto = card?.imageSource === "photo" || ((artFailed || !image) && !!input.photo);
   useEffect(() => {
     let url: string | null = null;
     let cancelled = false;
     setHdSrc(null);
+    setHdMax(!!image && hdCandidates(image).length === 0);
     (async () => {
       let u = await cachedHd(image).catch(() => null);
       // "Descargar ilustraciones en HD automáticamente": fetch + cache silently when not downloaded yet.
-      if (!u && autoHd && image && !cancelled) {
+      if (!u && autoHd && hdCandidates(image).length && !cancelled) {
         setHdLoading(true);
         u = await downloadHd(image).catch(() => null);
-        if (!cancelled) setHdLoading(false);
+        if (!cancelled) {
+          setHdLoading(false);
+          if (!u) setHdMax(true);
+        }
       }
       url = u;
       if (cancelled) {
@@ -123,13 +159,18 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   const backdrop = cardImage(image, "low");
   const [backdropReady, setBackdropReady] = useState(false);
   const getHd = async () => {
-    if (hdSrc || !image) return;
+    if (hdSrc || hdMax || !image) return;
     setHdLoading(true);
     try {
-      setHdSrc(await downloadHd(image));
-      toast.success("Arte HD descargado");
-    } catch {
-      toast.error("No se pudo descargar el arte HD.");
+      const u = await downloadHd(image);
+      if (u) {
+        setHdSrc(u);
+        toast.success("Arte HD descargado");
+      } else {
+        // TCGdex has nothing sharper for this exact card: keep its official image, no error.
+        setHdMax(true);
+        toast("Esta carta ya está en su máxima calidad disponible");
+      }
     } finally {
       setHdLoading(false);
     }
@@ -168,11 +209,11 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
             <button
               type="button"
               onClick={getHd}
-              disabled={!image || hdLoading || !!hdSrc}
-              aria-label={hdSrc ? "Arte HD descargado" : "Descargar arte en HD"}
+              disabled={!image || hdLoading || !!hdSrc || hdMax}
+              aria-label={hdSrc ? "Arte HD descargado" : hdMax ? "Máx. calidad" : "Descargar arte en HD"}
               className="glass-strong relative grid size-10 place-items-center rounded-full disabled:opacity-100"
             >
-              {hdLoading ? <Loader2 className="size-4 animate-spin" /> : hdSrc ? <Check className="size-4 text-scanner" /> : <Download className="size-4" />}
+              {hdLoading ? <Loader2 className="size-4 animate-spin" /> : hdSrc || hdMax ? <Check className="size-4 text-scanner" /> : <Download className="size-4" />}
               {hdSrc && (
                 <span className="absolute -bottom-1 -right-1 rounded-full bg-scanner px-1.5 py-px text-[9px] font-bold leading-tight text-background">HD</span>
               )}
@@ -180,6 +221,9 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
             <DialogPrimitive.Title className="glass-strong rounded-full px-3 py-1.5 text-xs font-semibold">
               {input.scan ? "Resultado del escaneo" : "Detalle de carta"}
             </DialogPrimitive.Title>
+            {hdMax && !hdSrc && (
+              <span className="glass rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide text-scanner">Máx. calidad</span>
+            )}
           </div>
           <DialogPrimitive.Description className="sr-only">Información, visor 3D y precios de la carta</DialogPrimitive.Description>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="glass-strong grid size-10 place-items-center rounded-full">
@@ -189,7 +233,20 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
 
         <div className="relative mt-2 flex justify-center">
           <div aria-hidden className="energy-aura pointer-events-none absolute inset-x-2 top-4 bottom-4 rounded-full" />
-          {card ? <HoloCard image={card.image} name={card.name} tier={tier} src={hdSrc} defaultHoloOn={settings.holoDefault} /> : <Skeleton className="aspect-[63/88] w-[min(72vw,320px)] rounded-2xl" />}
+          {card ? (
+            <HoloCard
+              image={image}
+              name={card.name}
+              number={`${card.number}${card.setTotal ? `/${card.setTotal}` : ""}`}
+              tier={tier}
+              src={hdSrc}
+              fallbackSrc={input.photo ?? null}
+              onArtError={onArtError}
+              defaultHoloOn={settings.holoDefault}
+            />
+          ) : (
+            <Skeleton className="aspect-[63/88] w-[min(72vw,320px)] rounded-2xl" />
+          )}
         </div>
 
         {card && (
@@ -197,6 +254,16 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
             <div className="mt-6 text-center">
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <LangBadge lang={language} long />
+                {artIsRef && (
+                  <span className="glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                    <Globe className="size-3" /> Arte de referencia (EN)
+                  </span>
+                )}
+                {!artIsRef && artIsPhoto && (
+                  <span className="glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                    <Camera className="size-3" /> Foto de tu escaneo
+                  </span>
+                )}
                 {input.scan && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground">
                     <ScanLine className="size-3.5" /> {Math.round(input.scan.confidence * 100)}% de coincidencia

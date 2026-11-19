@@ -36,7 +36,7 @@ use the editor.
 - Price math (source fallback, currency conversion) lives only in `src/lib/pokemon/pricing.ts` and is covered by `pricing.test.ts`.
 - `useLibrary()` is the single data API for history/binders: guest mode uses localStorage with demo seed, signed-in mode uses the database with RLS; UI must not branch on mode for CRUD.
 - All AI calls (card recognition in `scanCard`, deck advice in `recommendDeckFn`) go through `src/lib/ai/gemini.server.ts`, calling Google's Gemini REST API directly with the user's `GEMINI_API_KEY` (user's choice; no key-prefix validation since service-account keys start with `AQ.`); both require sign-in, guests get a simulated demo scan / sign-in prompt to avoid unauthenticated AI spend.
-- `geminiJson` tries `GEMINI_MODELS` in order (Flash-Lite first for ~1s scans; 404 models skipped per server instance), sends no `thinkingConfig` and caps each model's time; only real 500/503 responses may be reported as "saturado", since false overload errors were the user's main complaint.
+- `geminiJson` rotates `GEMINI_MODELS` (Flash-Lite first; order from tested `src/lib/ai/model-order.ts`): a model answering 429/5xx gets a short cooldown so concurrent scans start on a free model, 404 models are skipped per server instance, at most two rounds with jittered pause; no `thinkingConfig`; only real 500/503 may be reported as "saturado", since false overload errors were the user's main complaint.
 - Deck legality (60 cards, 4-copy limit, owned-copies cap) is computed in `src/lib/pokemon/deck.ts` (tested in `deck.test.ts`), never trusted from the AI output.
 - PWA is manifest-only (no service worker) — installable, not offline.
 - Set explorer (`/expansion/$id`) loads the checklist from one TCGdex set request, then fetches rarity/prices in batches of 20 via `getCardsByIds` (TCGdex GraphQL lacks pricing; one request per card keeps each server call small). Pinned special sets live in `FEATURED_SET_IDS` (`src/lib/pokemon/sets.ts`).
@@ -46,7 +46,7 @@ use the editor.
 - Owned physical copies live in `owned_cards` (per user + card id; guests in the guest localStorage blob) exposed as `useLibrary().owned` / `setOwned`; a card without a row counts as 1 (`ownedQty`). Binder and portfolio values use `collectionValueUsd`, which dedupes by card id so a card in several binders is counted once.
 - The scanner calls `scanCard` with `withPrices: false` and loads prices itself, so its 3-step progress bar reflects real work instead of a timer.
 - Foil effects are chosen by `holoTier` (`src/lib/pokemon/holo.ts`, tested): none / holo sheen / premium foil.
-- Card detail shows standard (`low`) artwork; HD is downloaded on demand into Cache Storage (`src/lib/app/hd-cache.ts`), kept separate from the in-memory catalog cache so Ajustes can clear each independently.
+- Card detail shows standard (`low`) artwork; HD is downloaded on demand into Cache Storage (`src/lib/app/hd-cache.ts`) trying `hdCandidates` (high.webp → png → jpg of the same card); none available means "Máx. calidad", never an error. Kept separate from the in-memory catalog cache so Ajustes can clear each independently.
 - Mexico market: card detail asks Mercado Libre MX via `getMexicoMarketFn` (filtering in tested `mlmarket.ts`; ML's search API mostly answers 403, remembered 10 min) and falls back to the `mexicoMarketRangeMxn` heuristic in `pricing.ts`.
 - Scan matching first looks up the exact print by collector number + official set size (`set.cardCount.official` TCGdex filter) before the name search, since that is both faster and more precise.
 - Card search (Inicio inline + `/buscar` full screen) runs `searchCatalog` (`search.server.ts`) on `parseCardQuery`; zero-hit typos get `suggestQuery` (`fuzzy.ts`, tested) over PokéAPI species names.
@@ -56,3 +56,4 @@ use the editor.
 - Top safe-area padding uses `pt-safe-<n>` (status bar + spacing in one property); never combine `pt-safe` with another `pt-*` on the same element.
 - "Ficha Pokédex" calls PokéAPI from the browser by TCGdex `dexId` (`pokedex.ts`); renders nothing for Trainer/Energy or on failure.
 - New binders/decks go through `CreateFlowProvider` (`create-flow.tsx`, two steps); decks are a JSON `cards` list in `decks` via `useLibrary()`; copy limits in `deck.ts`.
+- Missing artwork never shows another card: Japanese prints without an image borrow the same card's English art (same dexId + illustrator, `findReferenceArt`, flagged `imageSource: "en"`), then the user's cropped scan photo (`imageSource: "photo"`), then `CardSilhouette`; `CardArt`/`HoloCard` switch on `onError`.

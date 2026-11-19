@@ -81,9 +81,40 @@ export async function fetchRawCard(id: string, locale: Locale | "es"): Promise<R
   return tcgdex<Raw>(`${locale}/cards/${encodeURIComponent(id)}`);
 }
 
-export async function fetchCard(id: string, locale: Locale): Promise<CardSummary | null> {
+export async function fetchCard(id: string, locale: Locale, opts: { referenceArt?: boolean } = {}): Promise<CardSummary | null> {
   const raw = await fetchRawCard(id, locale);
-  return raw ? normalizeCard(raw, locale) : null;
+  if (!raw) return null;
+  const card = normalizeCard(raw, locale);
+  return opts.referenceArt === false ? card : withReferenceArt(card);
+}
+
+/** Japanese prints often have no image yet in TCGdex: borrow the exact same card's English art when it exists. */
+export async function withReferenceArt(card: CardSummary): Promise<CardSummary> {
+  if (card.locale !== "ja" || card.image) return card;
+  const ref = await findReferenceArt(card).catch(() => null);
+  return ref ? { ...card, image: ref, imageSource: "en" } : card;
+}
+
+/**
+ * English artwork of the exact same card (same Pokédex number AND same illustrator, i.e. the same illustration),
+ * preferring the print with matching HP and rarity. Returns null rather than guessing when nothing matches.
+ */
+export async function findReferenceArt(card: CardSummary): Promise<string | null> {
+  if (!card.dexId || !card.illustrator) return null;
+  const list = (
+    await listCards("en", { dexId: `eq:${card.dexId}`, illustrator: card.illustrator, "pagination:itemsPerPage": "12" })
+  ).filter((c) => c.image && c.name.length > 0);
+  if (!list.length) return null;
+  if (list.length === 1) return list[0]!.image ?? null;
+  const full = (await Promise.all(list.slice(0, 4).map((c) => fetchCard(c.id, "en").catch(() => null)))).filter(
+    (c): c is CardSummary => !!c?.image,
+  );
+  const rarity = card.rarity?.toLowerCase();
+  const pick =
+    full.find((c) => c.hp === card.hp && c.rarity?.toLowerCase() === rarity) ??
+    full.find((c) => c.hp === card.hp) ??
+    full[0];
+  return pick?.image ?? null;
 }
 
 export interface BriefCard {

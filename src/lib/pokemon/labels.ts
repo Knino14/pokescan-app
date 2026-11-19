@@ -115,6 +115,15 @@ export function normalizeLang(raw: string | null | undefined): LangCode {
   return "EN";
 }
 
+/** TCGdex asset base → sized URL. Data URLs (the user's own scan photo) are returned unchanged. */
 export function cardImage(image: string | null | undefined, quality: "high" | "low" = "high"): string | null {
-  return image ? `${image}/${quality}.webp` : null;
+  if (!image) return null;
+  if (image.startsWith("data:")) return image;
+  return `${image}/${quality}.webp`;
+}
+
+/** Highest-resolution files TCGdex may have for this exact card, best first; empty when there is nothing above the standard image. */
+export function hdCandidates(image: string | null | undefined): string[] {
+  if (!image || image.startsWith("data:")) return [];
+  return [`${image}/high.webp`, `${image}/high.png`, `${image}/high.jpg`];
 }

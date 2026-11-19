@@ -58,6 +58,37 @@ function downscale(source: CanvasImageSource, w: number, h: number): string {
   return canvas.toDataURL("image/jpeg", JPEG_QUALITY);
 }
 
+/**
+ * Small card-shaped (63:88) crop from the centre of the captured photo, where the viewfinder frames the card.
+ * Used as the card picture when TCGdex has no artwork for it (e.g. brand-new Japan-only prints).
+ */
+function cropCardPhoto(dataUrl: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const ratio = 63 / 88;
+      let h = img.height * 0.82;
+      let w = h * ratio;
+      if (w > img.width * 0.9) {
+        w = img.width * 0.9;
+        h = w / ratio;
+      }
+      const sx = (img.width - w) / 2;
+      const sy = Math.max(0, (img.height - h) / 2 - img.height * 0.03);
+      const canvas = document.createElement("canvas");
+      canvas.width = 360;
+      canvas.height = Math.round(360 / ratio);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return resolve(null);
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, sx, sy, w, h, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.72));
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
 async function fileToDataUrl(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
@@ -153,11 +184,14 @@ function Scanner() {
       }
       const res = await scan({ data: { image, withPrices: false } });
       if (res.card) {
-        await loadPrices(res.card.id, res.card.locale);
+        const [photo] = await Promise.all([cropCardPhoto(image), loadPrices(res.card.id, res.card.locale)]);
+        // No artwork anywhere in TCGdex (not even the English print): the user's own photo stands in for it.
+        const snapshot = !res.card.image && photo ? { ...res.card, image: photo, imageSource: "photo" as const } : res.card;
         openCard({
           id: res.card.id,
           locale: res.card.locale,
-          snapshot: res.card,
+          snapshot,
+          photo: photo ?? undefined,
           language: res.language,
           scan: { confidence: res.confidence, foil: res.detected.foil },
         });

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { ArtistFeature, CardSummary, HomeFeed, PriceComparison, Rates, SetDetail, SetSummary } from "./types";
 import { FALLBACK_RATES } from "./pricing";
-import { fetchCard, fetchLatestSets, fetchSetDetail, listCards } from "./tcgdex.server";
+import { fetchCard, fetchLatestSets, fetchRawCard, fetchSetDetail, findReferenceArt, listCards, normalizeCard } from "./tcgdex.server";
 
 const TRENDING_IDS = [
   "swsh7-215",
@@ -65,6 +65,21 @@ export const getCard = createServerFn({ method: "GET" })
       // fall through to cache
     }
     return readCache(data.id, data.locale);
+  });
+
+/** When a Japanese print's own image fails to load in the browser: the exact same card's English art, or null. */
+export const getReferenceArt = createServerFn({ method: "GET" })
+  .validator((input: { id: string; locale: "en" | "ja" }) =>
+    z.object({ id: z.string().min(1).max(60), locale: localeSchema }).parse(input),
+  )
+  .handler(async ({ data }): Promise<string | null> => {
+    if (data.locale !== "ja") return null;
+    try {
+      const raw = await fetchRawCard(data.id, "ja");
+      return raw ? await findReferenceArt(normalizeCard(raw, "ja")) : null;
+    } catch {
+      return null;
+    }
   });
 
 export const getCardsByIds = createServerFn({ method: "GET" })

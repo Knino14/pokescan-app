@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { normalizeLang } from "./labels";
 import type { CardSummary, LangCode } from "./types";
-import { fetchCard, listCards } from "./tcgdex.server";
+import { fetchCard, listCards, withReferenceArt } from "./tcgdex.server";
 import { geminiJson, parseJsonText } from "@/lib/ai/gemini.server";
 
 const detectionSchema = z.object({
@@ -83,7 +83,7 @@ export async function detectCard(imageDataUrl: string): Promise<Detection> {
     responseSchema: GEMINI_RESPONSE_SCHEMA,
     temperature: 0.1,
     timeoutMs: 20_000,
-    perModelTimeoutMs: 9_000,
+    perModelTimeoutMs: 6_000,
   });
   return parseJsonText(text, (v) => {
     const parsed = detectionSchema.safeParse(v);
@@ -118,7 +118,7 @@ async function searchLocale(locale: "en" | "ja", name: string, d: Detection): Pr
   const base = name.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
   const printHits = byPrint.filter((c) => normNum(c.localId) === normNum(d.number) && (!base || c.name.toLowerCase().includes(base)));
   if (printHits.length) {
-    const full = (await Promise.all(printHits.slice(0, 4).map((c) => fetchCard(c.id, locale).catch(() => null)))).filter(
+    const full = (await Promise.all(printHits.slice(0, 4).map((c) => fetchCard(c.id, locale, { referenceArt: false }).catch(() => null)))).filter(
       (c): c is CardSummary => !!c,
     );
     if (full.length) return full.sort((a, b) => score(b, d) - score(a, d))[0] ?? null;
@@ -131,7 +131,7 @@ async function searchLocale(locale: "en" | "ja", name: string, d: Detection): Pr
   if (!list.length) return null;
   const byNumber = d.number ? list.filter((c) => normNum(c.localId) === normNum(d.number)) : [];
   const candidates = (byNumber.length ? byNumber : list).slice(0, byNumber.length ? 8 : 6);
-  const full = (await Promise.all(candidates.map((c) => fetchCard(c.id, locale).catch(() => null)))).filter(
+  const full = (await Promise.all(candidates.map((c) => fetchCard(c.id, locale, { referenceArt: false }).catch(() => null)))).filter(
     (c): c is CardSummary => !!c,
   );
   if (!full.length) return null;
@@ -146,6 +146,8 @@ export async function matchCard(d: Detection): Promise<{ card: CardSummary | nul
     // Search the Japanese and English catalogs at the same time; prefer the Japanese print.
     const [ja, en] = await Promise.allSettled([searchLocale("ja", d.name_printed, d), searchLocale("en", d.name_en, d)]);
     card = settled(ja) ?? settled(en);
+    // Only the chosen print gets the English reference art lookup (keeps candidate scoring fast).
+    if (card) card = await withReferenceArt(card);
   } else {
     card = await searchLocale("en", d.name_en, d).catch(() => null);
   }

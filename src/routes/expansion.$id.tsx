@@ -149,7 +149,7 @@ function ExplorerPage() {
             return (
               <button key={c.id} type="button" onClick={() => open(c)} className="group text-left transition-transform active:scale-[0.97]">
                 <div className="glass specular relative rounded-xl p-1 transition-shadow group-hover:energy-glow">
-                  <CardArt image={c.image} name={c.name} className="rounded-lg" />
+                  <CardArt image={c.image} name={c.name} number={/^\d+$/.test(c.localId) || !set.official ? formatSetNumber(c.localId, set.official) : `${c.localId}/${set.official}`} className="rounded-lg" />
                   {owned.has(c.id) && (
                     <span className="absolute right-2 top-2 grid size-5 place-items-center rounded-full bg-success text-background" aria-label="En tu colección">
                       <Check className="size-3" />
@@ -190,7 +190,7 @@ function ExplorerPage() {
                   {has && <Check className="size-3" />}
                 </span>
                 <span className="tabular w-16 shrink-0 text-xs font-bold text-muted-foreground">{formatSetNumber(c.localId, set.official)}</span>
-                <CardArt image={c.image} name={c.name} className="w-8 shrink-0 rounded-sm" />
+                <CardArt image={c.image} name={c.name} number={c.localId} className="w-8 shrink-0 rounded-sm" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{c.name}</span>
                   <span className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">

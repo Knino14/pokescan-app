@@ -14,8 +14,10 @@ export interface CardSummary {
   id: string;
   locale: Locale;
   name: string;
-  /** Base asset URL without quality suffix. */
+  /** Base asset URL without quality suffix, or a small JPEG data URL of the user's own scan photo. */
   image: string | null;
+  /** Where `image` comes from when it is not this print's own art: the same card's English art, or the scan photo. */
+  imageSource?: "en" | "photo" | null;
   setId: string;
   setName: string;
   setLogo: string | null;

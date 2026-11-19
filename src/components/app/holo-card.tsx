@@ -3,7 +3,7 @@ import { Smartphone, Sparkles } from "lucide-react";
 import { cardImage } from "@/lib/pokemon/labels";
 import type { HoloTier } from "@/lib/pokemon/holo";
 import { cn } from "@/lib/utils";
-import { CardArt } from "./card-thumb";
+import { CardSilhouette } from "./card-thumb";
 
 type OrientationPermission = { requestPermission?: () => Promise<"granted" | "denied"> };
 
@@ -17,6 +17,9 @@ export function HoloCard({
   tier = "holo",
   src: srcOverride,
   defaultHoloOn = true,
+  number,
+  fallbackSrc,
+  onArtError,
 }: {
   image: string | null;
   name: string;
@@ -25,6 +28,12 @@ export function HoloCard({
   src?: string | null;
   /** Initial "Brillo Holo" state (from Ajustes); the user can still toggle it per card. */
   defaultHoloOn?: boolean;
+  /** Card number for the silhouette shown when no artwork loads. */
+  number?: string | undefined;
+  /** Shown when the artwork is missing or fails to load, e.g. the user's own scan photo. */
+  fallbackSrc?: string | null;
+  /** Called once per artwork URL that fails to load. */
+  onArtError?: () => void;
 }) {
   const intensity = tier === "premium" ? 1 : tier === "holo" ? 0.8 : 0.6;
   const ref = useRef<HTMLDivElement>(null);
@@ -123,7 +132,9 @@ export function HoloCard({
     }
   };
 
-  const src = srcOverride ?? cardImage(image, "low");
+  const wanted = srcOverride ?? cardImage(image, "low");
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = wanted && wanted !== failed ? wanted : (fallbackSrc ?? null);
 
   return (
     <div className="flex flex-col items-center gap-3">
@@ -138,9 +149,21 @@ export function HoloCard({
       >
         <div className="holo-emboss relative overflow-hidden rounded-[4.5%/3.3%]">
           {src ? (
-            <img src={src} alt={name} className="block aspect-[63/88] w-full object-cover" draggable={false} />
+            <img
+              src={src}
+              alt={name}
+              onError={() => {
+                if (src !== wanted) return;
+                setFailed(src);
+                onArtError?.();
+              }}
+              className="block aspect-[63/88] w-full object-cover"
+              draggable={false}
+            />
           ) : (
-            <CardArt image={null} name={name} />
+            <div className="@container relative aspect-[63/88] w-full">
+              <CardSilhouette name={name} number={number} />
+            </div>
           )}
           {holoOn && (
             <>

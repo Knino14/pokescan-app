@@ -7,7 +7,7 @@ import { cooldownMs, orderModels } from "./model-order";
 // Fast models rotated on the same GEMINI_API_KEY: Flash-Lite answers card photos in about a second, the others
 // take over when it is busy. A model that answers 429/503 is put aside for a few seconds (cooldown) so the next
 // scans start on a free one; a model that returns 404 is skipped for the life of the server instance.
-const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.0-flash"] as const;
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"] as const;
 const endpoint = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 const unavailable = new Set<string>();
 const cooldownUntil = new Map<string, number>();

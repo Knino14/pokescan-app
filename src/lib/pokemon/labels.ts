@@ -118,12 +118,13 @@ export function normalizeLang(raw: string | null | undefined): LangCode {
 /** TCGdex asset base → sized URL. Data URLs (the user's own scan photo) are returned unchanged. */
 export function cardImage(image: string | null | undefined, quality: "high" | "low" = "high"): string | null {
   if (!image) return null;
-  if (image.startsWith("data:")) return image;
+  // Scan photos and full image URLs from other sources (Limitless decklists) are already a finished file.
+  if (image.startsWith("data:") || /\.(png|jpe?g|webp)$/i.test(image)) return image;
   return `${image}/${quality}.webp`;
 }
 
 /** Highest-resolution files TCGdex may have for this exact card, best first; empty when there is nothing above the standard image. */
 export function hdCandidates(image: string | null | undefined): string[] {
-  if (!image || image.startsWith("data:")) return [];
+  if (!image || image.startsWith("data:") || /\.(png|jpe?g|webp)$/i.test(image)) return [];
   return [`${image}/high.webp`, `${image}/high.png`, `${image}/high.jpg`];
 }

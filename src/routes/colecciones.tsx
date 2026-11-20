@@ -6,6 +6,7 @@ import { useCreateFlow } from "@/components/app/create-flow";
 import { useMoney } from "@/lib/app/money";
 import { PageHeader } from "@/components/app/page-header";
 import { CardArt } from "@/components/app/card-thumb";
+import { DeckSearch } from "@/components/app/deck-search";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { collectionValueUsd } from "@/lib/pokemon/pricing";
@@ -196,7 +197,11 @@ function DecksList({ onNew }: { onNew: () => void }) {
   const { openCreate } = useCreateFlow();
   return (
     <div className="px-5 pt-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <DeckSearch />
+      {lib.decks.length > 0 && (
+        <p className="mb-3 mt-6 px-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Mis mazos</p>
+      )}
+      <div className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2", lib.decks.length === 0 && "mt-4")}>
         {lib.decks.map((d) => {
           const total = deckTotal(d.cards);
           const complete = total === DECK_SIZE;

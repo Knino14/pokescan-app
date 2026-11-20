@@ -151,3 +151,50 @@ export function mergeDeckLines(
   }
   return next;
 }
+
+// ---- Tournament decklists vs. the user's inventory (Colecciones → Mazos → Buscar mazo) ----
+
+export interface InventoryCard {
+  id: string;
+  name: string;
+  count: number;
+}
+
+/** Same card name across prints: case, accents, apostrophes and a leading "Basic" on energies don't matter. */
+export const cardNameKey = (name: string) =>
+  name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[’'`]/g, "")
+    .replace(/^basic\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * How many copies of each deck line the user already owns. The exact print counts first, then any print with the
+ * same name (they play the same); each owned copy is used for one line only.
+ */
+export function compareWithInventory(
+  lines: { cardId: string; name: string; qty: number }[],
+  inventory: InventoryCard[],
+): { owned: number[]; have: number; missing: number; total: number } {
+  const left = inventory.map((c) => ({ id: c.id, key: cardNameKey(c.name), n: Math.max(0, Math.floor(c.count)) }));
+  const owned = lines.map(() => 0);
+  const take = (i: number, match: (c: (typeof left)[number]) => boolean) => {
+    for (const c of left) {
+      const need = lines[i]!.qty - owned[i]!;
+      if (need <= 0) return;
+      if (c.n > 0 && match(c)) {
+        const used = Math.min(need, c.n);
+        c.n -= used;
+        owned[i]! += used;
+      }
+    }
+  };
+  lines.forEach((l, i) => take(i, (c) => c.id === l.cardId));
+  lines.forEach((l, i) => take(i, (c) => c.key === cardNameKey(l.name)));
+  const total = lines.reduce((n, l) => n + l.qty, 0);
+  const have = owned.reduce((n, x) => n + x, 0);
+  return { owned, have, missing: total - have, total };
+}

@@ -17,4 +17,10 @@ describe("HD artwork for the exact card", () => {
     expect(cardImage("data:image/jpeg;base64,AAAA", "low")).toBe("data:image/jpeg;base64,AAAA");
     expect(cardImage(BASE, "low")).toBe(`${BASE}/low.webp`);
   });
+
+  it("shows a finished image file (Limitless decklist art) as-is", () => {
+    const url = "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/MEE/MEE_013_R_EN_SM.png";
+    expect(cardImage(url, "low")).toBe(url);
+    expect(hdCandidates(url)).toEqual([]);
+  });
 });

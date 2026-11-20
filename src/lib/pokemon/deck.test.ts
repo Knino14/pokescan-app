@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOwnedDeck, countOwned, isBasicEnergy, type OwnedCard } from "./deck";
+import { buildOwnedDeck, compareWithInventory, countOwned, isBasicEnergy, type OwnedCard } from "./deck";
 import type { CardSummary } from "./types";
 
 const owned = (id: string, name: string, count: number, extra: Partial<OwnedCard> = {}): OwnedCard => ({
@@ -64,5 +64,40 @@ describe("helpers", () => {
   it("counts duplicate saved cards as copies", () => {
     const card = { id: "a", locale: "en" } as CardSummary;
     expect(countOwned([{ cardId: "a", card }, { cardId: "a", card }])).toEqual([{ card, count: 2 }]);
+  });
+});
+
+describe("compareWithInventory (Buscar mazo)", () => {
+  const line = (cardId: string, name: string, qty: number) => ({ cardId, name, qty });
+
+  it("counts owned copies of the exact print and reports what is missing", () => {
+    const r = compareWithInventory([line("sv06-130", "Dragapult ex", 3)], [{ id: "sv06-130", name: "Dragapult ex", count: 1 }]);
+    expect(r.owned).toEqual([1]);
+    expect(r.have).toBe(1);
+    expect(r.missing).toBe(2);
+  });
+
+  it("counts another print with the same name, and never more than the deck needs", () => {
+    const r = compareWithInventory([line("me01-131", "Ultra Ball", 3)], [{ id: "sv01-196", name: "Ultra Ball", count: 5 }]);
+    expect(r.owned).toEqual([3]);
+  });
+
+  it("uses each owned copy for one deck line only", () => {
+    const r = compareWithInventory(
+      [line("a", "Boss's Orders", 2), line("b", "Boss’s Orders", 2)],
+      [{ id: "c", name: "Boss's Orders", count: 3 }],
+    );
+    expect(r.have).toBe(3);
+  });
+
+  it("matches 'Psychic Energy' with 'Basic Psychic Energy'", () => {
+    const r = compareWithInventory([line("mee-013", "Psychic Energy", 4)], [{ id: "x", name: "Basic Psychic Energy", count: 6 }]);
+    expect(r.owned).toEqual([4]);
+  });
+
+  it("reports 'Tienes X de 60' over the full 60-card list", () => {
+    const r = compareWithInventory([line("p", "Dreepy", 4), line("e", "Fire Energy", 56)], [{ id: "p", name: "Dreepy", count: 2 }]);
+    expect(r.total).toBe(60);
+    expect(r.have).toBe(2);
   });
 });

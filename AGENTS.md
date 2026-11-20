@@ -60,3 +60,4 @@ use the editor.
 - Stamps (`stamps.ts`, tested): `CardSummary.stamp` = the user's copy (read at scan) kept in the JSON snapshot, no column; `stampVariants` = TCGdex `variants_detailed[].stamp`, used by search filter.
 - Deck recs resolve to the newest EN print by exact name (`withThumbnails`) for thumbnail + `legal.standard`; no regulation mark = unknown legality (TCGdex marks new sets not legal provisionally).
 - iOS zoom: viewport disables scaling; fields are forced to 16px under 768px in `styles.css`.
+- "Buscar mazo" (`deck-search.server.ts`): Gemini only maps the query to Limitless meta archetypes or a player; the 60 cards always come from real Limitless Standard lists (`limitless.ts` parsers, tested), mapped to TCGdex by set code + number; Gemini's Google Search grounding returns 429 on the user's key.

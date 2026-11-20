@@ -12,7 +12,8 @@ import { WallpaperLayer } from "./wallpaper";
 import { AddToBinderButton } from "./add-to-binder";
 import { PokedexCard } from "./pokedex-card";
 import { useSettings } from "@/lib/app/settings";
-import { LangBadge, RarityBadge, TypeBadge, typeVar } from "./badges";
+import { LangBadge, RarityBadge, StampBadge, TypeBadge, typeVar } from "./badges";
+import { STAMP_INFO, stampValueNote } from "@/lib/pokemon/stamps";
 import { cardQuery, comparisonQuery, mexicoMarketQuery } from "@/lib/app/queries";
 import { useMoney } from "@/lib/app/money";
 import { useLibrary } from "@/lib/app/library";
@@ -20,7 +21,7 @@ import { LANGUAGES, cardImage, hdCandidates } from "@/lib/pokemon/labels";
 import { getReferenceArt } from "@/lib/pokemon/catalog.functions";
 import { eurToUsd, formatMoney, mexicoMarketRangeMxn, ownedQty } from "@/lib/pokemon/pricing";
 import { holoTier } from "@/lib/pokemon/holo";
-import { ebaySoldUrl, mercadoLibreUrl, priceChartingUrl } from "@/lib/pokemon/market";
+import { ebaySoldUrl, facebookMarketplaceUrl, mercadoLibreUrl, priceChartingUrl } from "@/lib/pokemon/market";
 import { cachedHd, downloadHd } from "@/lib/app/hd-cache";
 import type { CardSummary, LangCode, Locale } from "@/lib/pokemon/types";
 
@@ -75,7 +76,9 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   // Keep the snapshot's stand-in art (English reference or scan photo) when the fresh catalog data has no image.
   const base = cardQ.data ?? input.snapshot ?? null;
   const snapArt = input.snapshot?.image ? input.snapshot : null;
-  const card = base && !base.image && snapArt ? { ...base, image: snapArt.image, imageSource: snapArt.imageSource ?? null } : base;
+  const withArt = base && !base.image && snapArt ? { ...base, image: snapArt.image, imageSource: snapArt.imageSource ?? null } : base;
+  // The stamp belongs to the user's copy (scan / saved snapshot), never to the fresh catalog data.
+  const card = withArt && input.snapshot?.stamp ? { ...withArt, stamp: input.snapshot.stamp } : withArt;
   const language: LangCode = input.language ?? (input.locale === "ja" ? "JP" : "EN");
   const [saved, setSaved] = useState(false);
 
@@ -98,6 +101,7 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
   // Live Mercado Libre MX listings; the estimate above is only the fallback when none come back.
   const mlQ = useQuery({ ...mexicoMarketQuery(card ?? { id: input.id, name: "", number: "", setTotal: null }, language), enabled: !!card });
   const live = mlQ.data?.range ?? null;
+  const liveFromSnippets = mlQ.data?.source === "snippets";
 
   // HD artwork: standard image by default; HD only once downloaded (kept in the HD cache).
   const [hdSrc, setHdSrc] = useState<string | null>(null);
@@ -281,6 +285,7 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
                   <TypeBadge key={t} type={t} />
                 ))}
                 <RarityBadge rarity={card.rarity} name={card.name} />
+                {card.stamp && <StampBadge stamp={card.stamp} />}
                 {input.scan?.foil && <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold">{input.scan.foil}</span>}
               </div>
               {card.illustrator && (
@@ -335,6 +340,17 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
                 <span className="tabular text-4xl font-bold font-display">{fmtUsd(valueUsd)}</span>
                 {currency !== "USD" && <span className="tabular text-sm text-muted-foreground">{fmtUsd(valueUsd, "USD")}</span>}
               </div>
+              {card.stamp && (
+                <p className="mt-2 rounded-2xl bg-gold/10 px-3 py-2 text-[11px] leading-relaxed text-foreground/85">
+                  <span className="font-semibold text-gold">{STAMP_INFO[card.stamp].label}:</span> el precio de arriba es el de la versión
+                  normal. {stampValueNote(card.stamp)}
+                </p>
+              )}
+              {!card.stamp && card.stampVariants && card.stampVariants.length > 0 && (
+                <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                  También existe con sello: {card.stampVariants.map((k) => STAMP_INFO[k].label).join(", ")}.
+                </p>
+              )}
 
               <div className="mt-5">
                 <p className="mb-2 text-sm font-semibold">Comparativa por idioma</p>
@@ -390,16 +406,21 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
               </div>
               {live ? (
                 <>
-                  <p className="mt-2 text-xs font-semibold">Rango en México (Mercado Libre MX)</p>
+                  <p className="mt-2 text-xs font-semibold">
+                    {liveFromSnippets ? "Rango en México (Facebook Marketplace y Mercado Libre)" : "Rango en México (Mercado Libre MX)"}
+                  </p>
                   <p className="font-display text-2xl font-bold">
                     <span className="whitespace-nowrap">{formatMoney(live.min, "MXN", true)}</span> –{" "}
                     <span className="whitespace-nowrap">{formatMoney(live.max, "MXN", true)}</span>
                   </p>
                   <p className="tabular mt-1 text-xs text-muted-foreground">
-                    Mediana {formatMoney(live.median, "MXN", true)} · {live.count} {live.count === 1 ? "publicación activa" : "publicaciones activas"}
+                    Mediana {formatMoney(live.median, "MXN", true)} · {live.count}{" "}
+                    {liveFromSnippets ? (live.count === 1 ? "precio encontrado" : "precios encontrados") : live.count === 1 ? "publicación activa" : "publicaciones activas"}
                   </p>
                   <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                    Precios de vendedores en Mercado Libre MX, sin lotes, producto sellado ni códigos digitales. Compara con ventas reales:
+                    {liveFromSnippets
+                      ? "Precios en pesos que aparecen en las vistas previas de búsqueda de publicaciones de esta carta (mismo número), sin lotes ni producto sellado. Pueden ser publicaciones antiguas; abre las búsquedas para confirmar:"
+                      : "Precios de vendedores en Mercado Libre MX, sin lotes, producto sellado ni códigos digitales. Compara con ventas reales:"}
                   </p>
                 </>
               ) : (
@@ -415,7 +436,9 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
                 )}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                {mlQ.isLoading ? "Buscando publicaciones en Mercado Libre MX… " : "Mercado Libre MX no devolvió publicaciones activas, así que mostramos una estimación. "}
+                {mlQ.isLoading
+                  ? "Buscando precios en Facebook Marketplace y Mercado Libre MX… "
+                  : "No encontramos precios publicados de esta carta en México, así que mostramos una estimación de la comunidad. "}
                 {mx?.profile === "staple"
                   ? "Las cartas jugables se pagan más en tiendas y grupos locales porque los jugadores buscan sus 4 copias."
                   : mx?.profile === "promo"
@@ -431,6 +454,7 @@ function CardDetailBody({ input, onClose }: { input: OpenCardInput; onClose: () 
               )}
               <div className="mt-3 flex flex-wrap gap-2">
                 {[
+                  { label: "Facebook Marketplace", href: facebookMarketplaceUrl(card, language) },
                   { label: "Mercado Libre MX", href: mercadoLibreUrl(card, language) },
                   { label: "eBay (Vendidos)", href: ebaySoldUrl(card, language) },
                   { label: "PriceCharting", href: priceChartingUrl(card, language) },

@@ -1,5 +1,6 @@
 import type { CardSummary, Locale, SetChecklistCard, SetDetail, SetSummary } from "./types";
 import { FEATURED_SET_IDS, SET_LOGO_FALLBACKS, sortByLocalId } from "./sets";
+import { stampVariantsFrom } from "./stamps";
 
 const BASE = "https://api.tcgdex.net/v2";
 
@@ -72,6 +73,7 @@ export function normalizeCard(raw: Raw, locale: Locale): CardSummary {
     category: raw.category ?? null,
     dexId: Array.isArray(raw.dexId) && raw.dexId.length ? Number(raw.dexId[0]) : null,
     stage: raw.stage ?? null,
+    stampVariants: stampVariantsFrom(raw.variants_detailed),
     priceUsd: pickTcgplayer(raw.pricing?.tcgplayer),
     priceEur: pickCardmarket(raw.pricing?.cardmarket),
   };

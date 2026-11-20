@@ -15,6 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { TYPE_LABELS, rarityLabel } from "@/lib/pokemon/labels";
 import { ownedQty, portfolioValueUsd } from "@/lib/pokemon/pricing";
+import { STAMP_KINDS, matchesStamp, type StampFilter } from "@/lib/pokemon/stamps";
+import { StampFilterSelect } from "@/components/app/stamp-filter";
 
 export const Route = createFileRoute("/historial")({
   head: () => ({
@@ -40,6 +42,7 @@ function HistoryPage() {
   const [type, setType] = useState(ALL);
   const [rarity, setRarity] = useState(ALL);
   const [set, setSet] = useState(ALL);
+  const [stamp, setStamp] = useState<StampFilter>("all");
   const selection = useSelection();
 
   const options = useMemo(() => {
@@ -61,13 +64,14 @@ function HistoryPage() {
       if (type !== ALL && !s.card.types.includes(type)) return false;
       if (rarity !== ALL && s.card.rarity !== rarity) return false;
       if (set !== ALL && s.card.setId !== set) return false;
+      if (!matchesStamp([s.card.stamp], stamp)) return false;
       return true;
     });
-  }, [lib.scans, q, type, rarity, set]);
+  }, [lib.scans, q, type, rarity, set, stamp]);
 
   const selectedItems = lib.scans.filter((s) => selection.ids.has(s.id)).map((s) => ({ card: s.card, language: s.language }));
   const total = portfolioValueUsd(filtered.map((s) => s.card), source, rates);
-  const hasFilters = q || type !== ALL || rarity !== ALL || set !== ALL;
+  const hasFilters = q || type !== ALL || rarity !== ALL || set !== ALL || stamp !== "all";
 
   return (
     <div>
@@ -90,6 +94,7 @@ function HistoryPage() {
           <FilterSelect value={type} onChange={setType} placeholder="Tipo" items={options.types.map((t) => [t, TYPE_LABELS[t] ?? t])} />
           <FilterSelect value={rarity} onChange={setRarity} placeholder="Rareza" items={options.rarities.map((r) => [r, rarityLabel(r)])} />
           <FilterSelect value={set} onChange={setSet} placeholder="Expansión" items={options.sets} />
+          <StampFilterSelect value={stamp} onChange={setStamp} kinds={STAMP_KINDS} />
           {hasFilters && (
             <Button
               variant="ghost"
@@ -99,6 +104,7 @@ function HistoryPage() {
                 setType(ALL);
                 setRarity(ALL);
                 setSet(ALL);
+                setStamp("all");
               }}
             >
               <X /> Limpiar

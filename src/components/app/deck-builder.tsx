@@ -13,6 +13,7 @@ import { countOwned, DECK_SIZE, type DeckLine } from "@/lib/pokemon/deck";
 import type { DeckRecommendation, DeckReport } from "@/lib/pokemon/deck.server";
 import type { SavedCard } from "@/lib/pokemon/types";
 import { CardArt } from "./card-thumb";
+import { useCardDetail } from "./card-detail";
 import { Pokeball } from "./pokeball";
 
 export function DeckBuilderButton({
@@ -110,7 +111,7 @@ function DeckBuilderBody({ entries, sourceLabel, onClose }: { entries: SavedCard
         ) : q.isLoading ? (
           <Analyzing count={entries.length} />
         ) : q.data?.report ? (
-          <Report report={q.data.report} onRegenerate={() => q.refetch()} refreshing={q.isFetching} />
+          <Report report={q.data.report} entries={entries} onRegenerate={() => q.refetch()} refreshing={q.isFetching} />
         ) : (
           <section className="glass mt-6 rounded-3xl p-6 text-center">
             <p className="font-semibold">No pudimos crear el mazo</p>
@@ -140,7 +141,23 @@ function Analyzing({ count }: { count: number }) {
   );
 }
 
-function Report({ report, onRegenerate, refreshing }: { report: DeckReport; onRegenerate: () => void; refreshing: boolean }) {
+function Report({
+  report,
+  entries,
+  onRegenerate,
+  refreshing,
+}: {
+  report: DeckReport;
+  entries: SavedCard[];
+  onRegenerate: () => void;
+  refreshing: boolean;
+}) {
+  const { openCard } = useCardDetail();
+  const byId = useMemo(() => new Map(entries.map((e) => [e.cardId, e])), [entries]);
+  const openOwned = (cardId: string) => {
+    const e = byId.get(cardId);
+    if (e) openCard({ id: cardId, locale: e.card.locale, snapshot: e.card, language: e.language });
+  };
   const pct = Math.round((report.have / DECK_SIZE) * 100);
   const recTotal = report.recommendations.reduce((n, r) => n + r.quantity, 0);
   return (
@@ -183,9 +200,9 @@ function Report({ report, onRegenerate, refreshing }: { report: DeckReport; onRe
         </div>
         {report.summary && <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{report.summary}</p>}
         <div className="mt-4 space-y-4">
-          <DeckGroup title="Pokémon" lines={report.groups.pokemon} empty="Aún no tienes Pokémon para este mazo." />
-          <DeckGroup title="Entrenadores" lines={report.groups.trainers} empty="Aún no tienes cartas de Entrenador." />
-          <DeckGroup title="Energías" lines={report.groups.energy} empty="Aún no tienes Energías; revisa las recomendaciones." />
+          <DeckGroup title="Pokémon" lines={report.groups.pokemon} onOpen={openOwned} empty="Aún no tienes Pokémon para este mazo." />
+          <DeckGroup title="Entrenadores" lines={report.groups.trainers} onOpen={openOwned} empty="Aún no tienes cartas de Entrenador." />
+          <DeckGroup title="Energías" lines={report.groups.energy} onOpen={openOwned} empty="Aún no tienes Energías; revisa las recomendaciones." />
         </div>
       </section>
 
@@ -217,11 +234,7 @@ function Report({ report, onRegenerate, refreshing }: { report: DeckReport; onRe
               </p>
               <span className="tabular text-xs text-muted-foreground">{recTotal} cartas sugeridas</span>
             </div>
-            <div className="mt-2 divide-y overflow-hidden rounded-2xl border">
-              {report.recommendations.map((r, i) => (
-                <RecommendationRow key={`${r.name}-${i}`} rec={r} />
-              ))}
-            </div>
+            <RecommendedCards recs={report.recommendations} className="mt-3" />
           </>
         )}
       </section>
@@ -245,7 +258,14 @@ function SectionEyebrow({ n, label }: { n: number; label: string }) {
   );
 }
 
-function DeckGroup({ title, lines, empty }: { title: string; lines: DeckLine[]; empty: string }) {
+/** Copies badge on a card thumbnail ("x1"–"x4"; Basic Energy may go higher). */
+function QtyBadge({ n }: { n: number }) {
+  return (
+    <span className="tabular absolute bottom-1 left-1 rounded-full bg-scanner px-1.5 py-px text-[11px] font-bold text-background shadow-sm">x{n}</span>
+  );
+}
+
+function DeckGroup({ title, lines, empty, onOpen }: { title: string; lines: DeckLine[]; empty: string; onOpen: (cardId: string) => void }) {
   const total = lines.reduce((n, l) => n + l.quantity, 0);
   return (
     <div>
@@ -256,15 +276,17 @@ function DeckGroup({ title, lines, empty }: { title: string; lines: DeckLine[]; 
       {lines.length === 0 ? (
         <p className="rounded-2xl border border-dashed px-3 py-3 text-xs text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
           {lines.map((l) => (
-            <li key={l.cardId} className="flex items-center gap-3 rounded-2xl bg-secondary/50 p-2 pr-3">
-              <CardArt image={l.image} name={l.name} className="w-10 shrink-0" />
-              <span className="tabular w-7 shrink-0 text-center font-display text-base font-bold">{l.quantity}×</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{l.name}</p>
-                {l.note && <p className="line-clamp-2 text-xs text-muted-foreground">{l.note}</p>}
-              </div>
+            <li key={l.cardId}>
+              <button type="button" onClick={() => onOpen(l.cardId)} className="group block w-full text-left transition-transform active:scale-[0.97]">
+                <div className="relative">
+                  <CardArt image={l.image} name={l.name} className="rounded-lg transition-shadow group-hover:energy-glow" />
+                  <QtyBadge n={l.quantity} />
+                </div>
+                <p className="mt-1 truncate text-[11px] font-semibold">{l.name}</p>
+                {l.note && <p className="line-clamp-2 text-[10px] leading-snug text-muted-foreground">{l.note}</p>}
+              </button>
             </li>
           ))}
         </ul>
@@ -274,24 +296,39 @@ function DeckGroup({ title, lines, empty }: { title: string; lines: DeckLine[]; 
 }
 
 const PRIORITY: Record<DeckRecommendation["priority"], { label: string; cls: string }> = {
-  alta: { label: "Prioridad alta", cls: "bg-primary/15 text-primary" },
-  media: { label: "Prioridad media", cls: "bg-gold/15 text-gold" },
-  baja: { label: "Prioridad baja", cls: "bg-secondary text-muted-foreground" },
+  alta: { label: "Alta", cls: "bg-primary/15 text-primary" },
+  media: { label: "Media", cls: "bg-gold/15 text-gold" },
+  baja: { label: "Baja", cls: "bg-secondary text-muted-foreground" },
 };
 
-function RecommendationRow({ rec }: { rec: DeckRecommendation }) {
-  const p = PRIORITY[rec.priority];
+/** Cards to acquire as tappable TCGdex thumbnails with copies badge; tapping opens the 3D card detail. */
+export function RecommendedCards({ recs, className }: { recs: DeckRecommendation[]; className?: string }) {
+  const { openCard } = useCardDetail();
   return (
-    <div className="flex gap-3 px-3 py-3">
-      <span className="tabular w-8 shrink-0 pt-0.5 text-center font-display text-base font-bold">{rec.quantity}×</span>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <p className="text-sm font-semibold">{rec.name}</p>
-          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold">{rec.category}</span>
-          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", p.cls)}>{p.label}</span>
-        </div>
-        {rec.reason && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{rec.reason}</p>}
-      </div>
-    </div>
+    <ul className={cn("grid grid-cols-3 gap-2.5 sm:grid-cols-4", className)}>
+      {recs.map((r, i) => {
+        const p = PRIORITY[r.priority];
+        return (
+          <li key={`${r.name}-${i}`}>
+            <button
+              type="button"
+              disabled={!r.cardId}
+              onClick={() => r.cardId && openCard({ id: r.cardId, locale: "en" })}
+              className="group block w-full text-left transition-transform active:scale-[0.97] disabled:cursor-default"
+              aria-label={`${r.quantity} × ${r.name}`}
+            >
+              <div className="relative">
+                <CardArt image={r.image} name={r.name} className="rounded-lg transition-shadow group-hover:energy-glow" />
+                <QtyBadge n={r.quantity} />
+                <span className={cn("absolute right-1 top-1 rounded-full px-1.5 py-px text-[9px] font-bold backdrop-blur-md", p.cls)}>{p.label}</span>
+              </div>
+              <p className="mt-1 truncate text-[11px] font-semibold">{r.name}</p>
+              {r.standardLegal === false && <p className="text-[10px] font-semibold text-destructive">No legal en Estándar</p>}
+              {r.reason && <p className="line-clamp-2 text-[10px] leading-snug text-muted-foreground">{r.reason}</p>}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

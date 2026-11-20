@@ -5,7 +5,7 @@ import type { CatalogHit } from "./types";
 
 // Set names + release order (TCGdex lists sets oldest → newest), cached per server instance.
 let setsCache: { at: number; map: Map<string, { name: string; order: number }> } | null = null;
-async function setIndex() {
+export async function setIndex() {
   if (setsCache && Date.now() - setsCache.at < 6 * 60 * 60 * 1000) return setsCache.map;
   const list = (await tcgdex<{ id: string; name: string }[]>("en/sets").catch(() => null)) ?? [];
   const map = new Map(list.map((s, i) => [String(s.id), { name: String(s.name), order: i }]));

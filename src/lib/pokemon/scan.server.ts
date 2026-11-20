@@ -17,6 +17,7 @@ const detectionSchema = z.object({
   foil: z.string().nullish().transform((v) => v ?? null),
   hp: z.union([z.number(), z.string()]).nullish().transform((v) => (v == null || v === "" ? null : Number(v) || null)),
   illustrator: z.string().nullish().transform((v) => v ?? null),
+  stamp: z.string().nullish().transform((v) => v ?? null),
   confidence: z.number().nullish().transform((v) => v ?? 0.6),
 });
 
@@ -36,6 +37,16 @@ Verifica en este orden:
    - Kana/kanji → JA. "PS"/"Debilidad"/"Resistencia"/"Retirada" → ES. "HP"/"Weakness"/"Retreat" → EN.
    - Distingue FR ("PV", "Faiblesse"), DE ("KP", "Schwäche"), IT ("PS", "Debolezza"), PT ("PS", "Fraqueza"), KO (hangul), ZH (hanzi tradicional/simplificado).
    - language = EN, JA, ES, FR, DE, IT, PT, KO o ZH.
+
+4. Sello o edición especial: revisa con cuidado la ILUSTRACIÓN y el MARCO (sobre todo la zona bajo la ilustración, junto al nombre y las esquinas) buscando un sello impreso o dorado:
+   - "league": logo "Play! Pokémon" o sello de Liga / League / Regional / International Championships.
+   - "prize-pack": sello "Play! Pokémon" de los Prize Pack Series (pokébola con estrella / logo Play! Pokémon en la ilustración de una carta de expansión normal).
+   - "prerelease": sello "PRERELEASE" / "Pre-release" o el logo de la expansión estampado en la ilustración (promos de Build & Battle).
+   - "pokemon-center": sello "Pokémon Center".
+   - "staff": la palabra "STAFF" estampada (a veces junto a otro sello; en ese caso responde "staff").
+   - "worlds": sello de "World Championships" / "Worlds" con año, o texto de Top 8 / Finalist.
+   - "other": otro sello conmemorativo (25th Celebration, GameStop, etc.).
+   - null si no hay ningún sello. No confundas el símbolo de expansión normal (abajo a la izquierda) ni la marca de regulación con un sello.
 
 Además:
 - name_en: nombre oficial en inglés tal como aparece en las ediciones en inglés (con sufijos "ex", "V", "VMAX", "VSTAR", "GX"). Si la carta está en otro idioma, tradúcelo al nombre oficial en inglés.
@@ -63,6 +74,11 @@ const GEMINI_RESPONSE_SCHEMA = {
     foil: { type: "STRING", nullable: true },
     hp: { type: "INTEGER", nullable: true },
     illustrator: { type: "STRING", nullable: true },
+    stamp: {
+      type: "STRING",
+      nullable: true,
+      enum: ["league", "prize-pack", "prerelease", "pokemon-center", "staff", "worlds", "other"],
+    },
     confidence: { type: "NUMBER" },
   },
   required: ["is_pokemon_card", "name_en", "language", "confidence"],

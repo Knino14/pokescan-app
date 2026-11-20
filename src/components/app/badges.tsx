@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react";
+import { BadgeCheck, Gift, Medal, Stamp, Store, Ticket, Trophy, type LucideIcon } from "lucide-react";
+import { STAMP_INFO, type StampKind } from "@/lib/pokemon/stamps";
 import { cn } from "@/lib/utils";
 import { LANGUAGES, TYPE_LABELS, rarityLabel, rarityMark, typeToken } from "@/lib/pokemon/labels";
 import type { LangCode } from "@/lib/pokemon/types";
@@ -63,4 +65,37 @@ export function RarityBadge({ rarity, name, className }: { rarity: string | null
       {rarityLabel(rarity)}
     </span>
   );
+}
+
+const STAMP_ICON: Record<StampKind, LucideIcon> = {
+  league: Trophy,
+  "prize-pack": Gift,
+  prerelease: Ticket,
+  "pokemon-center": Store,
+  staff: BadgeCheck,
+  worlds: Medal,
+  other: Stamp,
+};
+
+/** Special-edition stamp pill, e.g. "🏆 Sello de Liga · Play! Pokémon". `compact` shows only the icon + label. */
+export function StampBadge({ stamp, compact, className }: { stamp: StampKind; compact?: boolean; className?: string }) {
+  const Icon = STAMP_ICON[stamp];
+  const info = STAMP_INFO[stamp];
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-2.5 py-1 text-xs font-semibold text-gold ring-1 ring-gold/30",
+        className,
+      )}
+    >
+      <Icon className="size-3.5 shrink-0" aria-hidden />
+      {info.label}
+      {!compact && <span className="font-medium text-gold/80">· {info.detail}</span>}
+    </span>
+  );
+}
+
+export function StampIcon({ stamp, className }: { stamp: StampKind; className?: string }) {
+  const Icon = STAMP_ICON[stamp];
+  return <Icon className={cn("size-3 shrink-0 text-gold", className)} aria-label={STAMP_INFO[stamp].label} />;
 }

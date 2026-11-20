@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { geminiJson, parseJsonText } from "@/lib/ai/gemini.server";
 import { buildOwnedDeck, isBasicEnergy, toCategory, type DeckLine, type OwnedCard } from "./deck";
-import { fetchRawCard } from "./tcgdex.server";
+import { fetchRawCard, listCards } from "./tcgdex.server";
 import type { Locale } from "./types";
 
 export interface DeckInputCard {
@@ -19,6 +19,11 @@ export interface DeckInputCard {
 
 export interface DeckRecommendation {
   name: string;
+  /** TCGdex print used for the thumbnail (newest English print of that name); null when not found. */
+  cardId: string | null;
+  image: string | null;
+  /** From TCGdex `legal.standard` of that print; null when unknown. */
+  standardLegal: boolean | null;
   category: "Pokémon" | "Entrenador" | "Energía";
   quantity: number;
   reason: string;
@@ -40,23 +45,26 @@ export interface DeckReport {
   recommendations: DeckRecommendation[];
 }
 
-const SYSTEM = `Eres un jugador experto y juez del Juego de Cartas Coleccionables Pokémon (Pokémon TCG).
-Recibirás la lista de cartas que tiene un usuario (con id, copias disponibles y datos de juego).
-Construye el MEJOR mazo posible usando SOLO esas cartas, respetando las reglas oficiales:
+const SYSTEM = `Eres un jugador competitivo experto y juez del Juego de Cartas Coleccionables Pokémon (Pokémon TCG).
+Conoces a fondo el meta del formato Estándar tal como lo reflejan los resultados de torneos en Limitless TCG (limitlesstcg.com):
+los arquetipos más jugados, sus listas base de 60 cartas, sus motores de robo/búsqueda y sus Partidarios clave.
+Recibirás la lista de cartas que tiene un usuario (con id, copias disponibles, datos de juego, marca de regulación y si es legal en Estándar).
+Construye el MEJOR mazo competitivo posible con esas cartas, alineado con un arquetipo real del meta de Limitless cuando sea posible, respetando las reglas oficiales:
 - Un mazo tiene exactamente 60 cartas.
 - Máximo 4 copias de cartas con el mismo nombre (excepto Energía Básica, sin límite).
 - Debe incluir al menos un Pokémon Básico; las evoluciones necesitan su forma previa.
 - No puedes usar más copias de las que el usuario tiene.
+- Prioriza cartas legales en Estándar (estandar=sí; marcas de regulación vigentes: H, I y posteriores — la G y anteriores ya rotaron, por ejemplo Pidgeot ex de Obsidian Flames, Arven, Iono, Rotom V, Radiant Charizard y Luminous Energy, salvo reimpresión legal). Si casi nada es legal, arma el mejor mazo Expandido o Casual y dilo en "formato".
 Responde SIEMPRE en español neutro y claro.
 Campos:
-- veredicto: 1–2 frases sobre si con estas cartas se puede jugar un mazo de 60 y qué tan competitivo sería. No menciones conteos exactos de cartas (la app los calcula).
-- arquetipo: nombre corto del arquetipo/estrategia (ej. "Charizard ex Fuego agresivo").
-- formato: "Estándar", "Expandido" o "Casual" según la legalidad aproximada de las cartas (marcas de regulación).
-- resumen: 1–2 frases sobre el plan del mazo.
+- veredicto: 1–2 frases sobre si con estas cartas se puede jugar un mazo de 60 y qué tan competitivo sería frente al meta actual. No menciones conteos exactos de cartas (la app los calcula).
+- arquetipo: nombre corto del arquetipo como se le conoce en Limitless (ej. "Dragapult ex", "Gardevoir ex", "Charizard ex / Pidgeot ex", "Raging Bolt ex").
+- formato: "Estándar", "Expandido" o "Casual".
+- resumen: 1–2 frases sobre el plan del mazo y su lugar en el meta.
 - mazo: cartas del usuario que entran en el mazo, cada una con card_id EXACTO de la lista, cantidad (≤ copias disponibles) y rol breve. Incluye solo cartas útiles para la estrategia.
-- como_funciona: explicación de 3–5 frases de cómo se juega el mazo turno a turno y su combo principal.
+- como_funciona: explicación de 3–5 frases de cómo se juega el mazo turno a turno, su motor (ej. Pidgeot ex, Bibarel, Dudunsparce, Fezandipiti ex) y su combo principal.
 - combos: 2–4 combos o sinergias clave, en frases cortas.
-- recomendaciones: cartas concretas y reales (nombres oficiales en inglés) para conseguir y completar un mazo competitivo de 60: Pokémon de soporte, entrenadores clave (ej. Ultra Ball, Professor's Research, Boss's Orders, Rare Candy) y energías. Indica cantidad, motivo breve en español y prioridad (alta, media, baja). La suma de cantidades debe acercarse a las cartas que faltan para llegar a 60.`;
+- recomendaciones: cartas concretas, reales y legales en Estándar (nombre oficial EXACTO en inglés tal como aparece en la carta, sin número ni expansión) que las listas de Limitless usan para completar este arquetipo hasta 60: línea de Pokémon del arquetipo y de soporte, Partidarios y Objetos del motor actual (ej. Arven, Iono, Boss's Orders, Professor's Research, Lillie's Determination, Ultra Ball, Nest Ball, Buddy-Buddy Poffin, Rare Candy, Night Stretcher), Estadios y energías. Indica cantidad (1–4, salvo Energía Básica), motivo breve en español y prioridad (alta, media, baja). La suma de cantidades debe acercarse a las cartas que faltan para llegar a 60.`;
 
 const SCHEMA = {
   type: "OBJECT",
@@ -131,6 +139,7 @@ function describe(c: DeckInputCard, raw: Raw | null): string {
   if (raw?.trainerType) bits.push(`entrenador=${raw.trainerType}`);
   if (raw?.energyType) bits.push(`energia=${raw.energyType}`);
   if (raw?.regulationMark) bits.push(`regulacion=${raw.regulationMark}`);
+  if (raw?.legal && typeof raw.legal.standard === "boolean") bits.push(`estandar=${raw.legal.standard ? "sí" : "no"}`);
   if (Array.isArray(raw?.abilities) && raw.abilities.length)
     bits.push(`habilidades=${raw.abilities.map((a: Raw) => a.name).join(", ")}`);
   if (Array.isArray(raw?.attacks) && raw.attacks.length)
@@ -210,17 +219,56 @@ export async function recommendDeck(cards: DeckInputCard[], focus: string[] = []
     },
     howItWorks: ai.como_funciona,
     combos: ai.combos.filter(Boolean).slice(0, 6),
-    recommendations: ai.recomendaciones
-      .filter((r) => r.nombre.trim())
-      .map((r) => ({ ...r, quantity: Math.max(1, Math.min(MAX_REC, Math.round(r.cantidad))) }))
-      .map(({ nombre, categoria, quantity, motivo, prioridad }) => ({
-        name: nombre,
-        category: categoria,
-        quantity,
-        reason: motivo,
-        priority: prioridad,
-      })),
+    recommendations: await withThumbnails(
+      ai.recomendaciones
+        .filter((r) => r.nombre.trim())
+        .slice(0, MAX_REC_LINES)
+        .map((r) => ({ ...r, quantity: Math.max(1, Math.min(MAX_REC, Math.round(r.cantidad))) }))
+        .map(({ nombre, categoria, quantity, motivo, prioridad }) => ({
+          name: nombre.trim(),
+          category: categoria,
+          quantity,
+          reason: motivo,
+          priority: prioridad,
+        })),
+    ),
   };
+}
+
+const MAX_REC_LINES = 24;
+
+/** Card name → its newest English TCGdex print (thumbnail + Standard legality), looked up for every recommendation in parallel. */
+async function withThumbnails(recs: Omit<DeckRecommendation, "cardId" | "image" | "standardLegal">[]): Promise<DeckRecommendation[]> {
+  const { setIndex } = await import("./search.server");
+  const sets = await setIndex().catch(() => new Map<string, { name: string; order: number }>());
+  const order = (id: string) => sets.get(id.slice(0, id.lastIndexOf("-")))?.order ?? -1;
+  const cache = new Map<string, Promise<{ cardId: string; image: string | null; standardLegal: boolean | null } | null>>();
+  const resolve = (name: string) => {
+    const key = name.toLowerCase();
+    if (!cache.has(key))
+      cache.set(
+        key,
+        (async () => {
+          const list = (await listCards("en", { name: `eq:${name}` }).catch(() => [])).filter((c) => c.image);
+          const newest = list.sort((a, b) => order(b.id) - order(a.id))[0];
+          if (!newest) return null;
+          const raw = await fetchRawCard(newest.id, "en").catch(() => null);
+          const legal = raw?.legal?.standard;
+          // Brand-new sets come without a regulation mark and a provisional "not legal"; treat that as unknown.
+          const known = typeof legal === "boolean" && (legal || !!raw?.regulationMark);
+          return { cardId: newest.id, image: newest.image ?? null, standardLegal: known ? legal : null };
+        })(),
+      );
+    return cache.get(key)!;
+  };
+  const resolved = await Promise.all(
+    recs.map(async (r) => {
+      const hit = await resolve(r.name);
+      return { ...r, cardId: hit?.cardId ?? null, image: hit?.image ?? null, standardLegal: hit?.standardLegal ?? null };
+    }),
+  );
+  // Rotated cards (TCGdex says not Standard-legal) go last, flagged in the UI.
+  return [...resolved.filter((r) => r.standardLegal !== false), ...resolved.filter((r) => r.standardLegal === false)];
 }
 
 const MAX_REC = 20;

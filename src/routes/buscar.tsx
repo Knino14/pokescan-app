@@ -7,7 +7,9 @@ import { useLibrary } from "@/lib/app/library";
 import { useMoney } from "@/lib/app/money";
 import { useCardDetail } from "@/components/app/card-detail";
 import { CardArt } from "@/components/app/card-thumb";
-import { RaritySymbol } from "@/components/app/badges";
+import { RaritySymbol, StampIcon } from "@/components/app/badges";
+import { StampFilterSelect } from "@/components/app/stamp-filter";
+import { STAMP_KINDS, matchesStamp, type StampFilter, type StampKind } from "@/lib/pokemon/stamps";
 import { DidYouMean } from "@/components/app/did-you-mean";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,6 +50,7 @@ function SearchResults({ q }: { q: string }) {
   const lib = useLibrary();
   const [setFilter, setSetFilter] = useState(ALL);
   const [rarityFilter, setRarityFilter] = useState(ALL);
+  const [stampFilter, setStampFilter] = useState<StampFilter>("all");
 
   const parsed = parseCardQuery(q);
   const title = parsed.name && !parsed.number ? `Todas las cartas de ${titleCase(parsed.name)}` : `Resultados para “${q}”`;
@@ -73,6 +76,13 @@ function SearchResults({ q }: { q: string }) {
     return [...s].sort((a, b) => a.localeCompare(b, "es"));
   }, [byId]);
 
+  // Stamped editions TCGdex lists for the loaded results (Pre-release, Staff, Pokémon Center…).
+  const stampKinds = useMemo(() => {
+    const s = new Set<StampKind>();
+    byId.forEach((c) => c.stampVariants?.forEach((k) => s.add(k)));
+    return STAMP_KINDS.filter((k) => s.has(k));
+  }, [byId]);
+
   const owned = useMemo(() => {
     const s = new Set<string>();
     lib.scans.forEach((c) => s.add(c.cardId));
@@ -81,7 +91,8 @@ function SearchResults({ q }: { q: string }) {
   }, [lib.scans, lib.binders]);
 
   const visible = hits.filter(
-    (h) => (setFilter === ALL || h.setId === setFilter) && (rarityFilter === ALL || rarityLabel(byId.get(h.id)?.rarity ?? null) === rarityFilter && byId.has(h.id)),
+    (h) => (setFilter === ALL || h.setId === setFilter) && (rarityFilter === ALL || rarityLabel(byId.get(h.id)?.rarity ?? null) === rarityFilter && byId.has(h.id)) &&
+      (stampFilter === "all" || (byId.has(h.id) && matchesStamp(byId.get(h.id)?.stampVariants ?? [], stampFilter))),
   );
   const total = search.data?.total ?? 0;
   const goBack = () => (router.history.canGoBack() ? router.history.back() : navigate({ to: "/" }));
@@ -136,6 +147,7 @@ function SearchResults({ q }: { q: string }) {
               ))}
             </SelectContent>
           </Select>
+          <StampFilterSelect value={stampFilter} onChange={setStampFilter} kinds={stampKinds} className="col-span-2 h-10 w-full justify-between text-sm font-normal" />
         </div>
       )}
 
@@ -166,6 +178,7 @@ function SearchResults({ q }: { q: string }) {
                 <div className="flex items-center justify-between gap-1">
                   <span className="flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
                     <RaritySymbol rarity={full.rarity} name={full.name} />
+                    {full.stampVariants?.[0] && <StampIcon stamp={full.stampVariants[0]} />}
                     <span className="truncate">{rarityLabel(full.rarity)}</span>
                   </span>
                   <span className="tabular shrink-0 text-[10px] font-bold">{fmtCard(full)}</span>

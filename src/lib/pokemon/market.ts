@@ -34,3 +34,9 @@ export function priceChartingUrl(card: LinkCard, lang: LangCode): string {
   const q = join(["pokemon", lang === "JP" ? "japanese" : "", card.name, number(card)]);
   return `https://www.pricecharting.com/search-products?q=${encodeURIComponent(q)}&type=prices`;
 }
+
+/** Facebook Marketplace search (opens the app on phones); local sellers list cards by name and number. */
+export function facebookMarketplaceUrl(card: LinkCard, _lang: LangCode): string {
+  const q = join(["pokemon", card.name, number(card)]);
+  return `https://www.facebook.com/marketplace/search/?query=${encodeURIComponent(q)}`;
+}

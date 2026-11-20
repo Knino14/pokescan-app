@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normCollectorNumber, parseCardQuery } from "./search";
-import { ebaySoldUrl, mercadoLibreUrl, priceChartingUrl } from "./market";
+import { ebaySoldUrl, facebookMarketplaceUrl, mercadoLibreUrl, priceChartingUrl } from "./market";
 
 describe("quick search parsing", () => {
   it("searches by name only", () => {
@@ -39,5 +39,13 @@ describe("market links", () => {
     const odd = { name: "Farfetch'd & Mr. Mime δ", number: "TG05", setTotal: null };
     expect(mercadoLibreUrl(odd, "EN")).toBe("https://listado.mercadolibre.com.mx/pokemon-farfetch-d-mr-mime-tg05-ingles");
     expect(new URL(ebaySoldUrl(odd, "EN")).searchParams.get("_nkw")).toBe("pokemon Farfetch'd & Mr. Mime δ TG05 english");
+  });
+});
+
+describe("Facebook Marketplace quick search", () => {
+  it("searches Marketplace for the card name and collector number", () => {
+    expect(facebookMarketplaceUrl({ name: "Charizard ex", number: "199", setTotal: 165 }, "EN")).toBe(
+      `https://www.facebook.com/marketplace/search/?query=${encodeURIComponent("pokemon Charizard ex 199/165")}`,
+    );
   });
 });

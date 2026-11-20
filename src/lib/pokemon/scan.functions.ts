@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { ScanResult } from "./types";
+import { toStampKind } from "./stamps";
 
 const inputSchema = z.object({
   image: z
@@ -18,7 +19,7 @@ export const scanCard = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<ScanResult> => {
     const { detectCard, matchCard } = await import("./scan.server");
     const { geminiErrorMessage } = await import("@/lib/ai/gemini.server");
-    const empty: ScanResult["detected"] = { name: "", number: null, setName: null, rarity: null, foil: null };
+    const empty: ScanResult["detected"] = { name: "", number: null, setName: null, rarity: null, foil: null, stamp: null };
     let detection;
     try {
       detection = await detectCard(data.image);
@@ -34,6 +35,7 @@ export const scanCard = createServerFn({ method: "POST" })
       setName: detection.set_name,
       rarity: detection.rarity,
       foil: detection.foil,
+      stamp: toStampKind(detection.stamp),
     };
 
     if (!detection.is_pokemon_card || !detection.name_en) {
@@ -62,7 +64,8 @@ export const scanCard = createServerFn({ method: "POST" })
     }
 
     return {
-      card,
+      // The stamp belongs to the user's copy, so it travels in the card snapshot saved to Historial / colecciones.
+      card: card ? { ...card, stamp: detected.stamp } : null,
       language,
       confidence,
       detected,

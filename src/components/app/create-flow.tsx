@@ -20,6 +20,7 @@ import { localCollectionName } from "@/lib/pokemon/naming";
 import { suggestNameFn } from "@/lib/pokemon/naming.functions";
 import { recommendDeckFn } from "@/lib/pokemon/deck.functions";
 import type { DeckReport } from "@/lib/pokemon/deck.server";
+import { RecommendedCards } from "./deck-builder";
 import type { CardSummary, Deck, DeckEntry, LangCode } from "@/lib/pokemon/types";
 import { CardArt } from "./card-thumb";
 import { fileToWallpaper } from "./wallpaper";
@@ -594,13 +595,7 @@ function CustomizeStep({
                 {total < DECK_SIZE && report.recommendations.length > 0 && (
                   <div>
                     <p className="font-semibold">Para llegar a 60 te faltan:</p>
-                    <ul className="mt-1 space-y-0.5 text-muted-foreground">
-                      {report.recommendations.slice(0, 6).map((r, i) => (
-                        <li key={`${r.name}-${i}`}>
-                          <span className="tabular font-semibold text-foreground">{r.quantity}×</span> {r.name}
-                        </li>
-                      ))}
-                    </ul>
+                    <RecommendedCards recs={report.recommendations.slice(0, 12)} className="mt-2" />
                   </div>
                 )}
               </div>

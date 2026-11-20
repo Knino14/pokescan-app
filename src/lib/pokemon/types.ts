@@ -1,3 +1,4 @@
+import type { StampKind } from "./stamps";
 export type Locale = "en" | "ja";
 
 export type LangCode = "EN" | "JP" | "ES" | "FR" | "DE" | "IT" | "PT" | "KO" | "ZH";
@@ -31,6 +32,10 @@ export interface CardSummary {
   dexId: number | null;
   /** TCGdex stage ("Basic", "Stage1", "VMAX"…); missing on older saved snapshots. */
   stage?: string | null;
+  /** Stamp on the user's own copy (read from the photo when scanning); absent/null = regular print. */
+  stamp?: StampKind | null;
+  /** Stamped editions TCGdex lists for this print (Pre-release, Staff, Pokémon Center…); missing on older snapshots. */
+  stampVariants?: StampKind[];
   /** TCGplayer market price (USD). */
   priceUsd: number | null;
   /** Cardmarket trend price (EUR). */
@@ -91,7 +96,7 @@ export interface ScanResult {
   card: CardSummary | null;
   language: LangCode;
   confidence: number;
-  detected: { name: string; number: string | null; setName: string | null; rarity: string | null; foil: string | null };
+  detected: { name: string; number: string | null; setName: string | null; rarity: string | null; foil: string | null; stamp: StampKind | null };
   error: string | null;
   /** EN/ES/JP price rows fetched alongside the match, so the detail view opens without another request. */
   comparison?: PriceComparison | null;

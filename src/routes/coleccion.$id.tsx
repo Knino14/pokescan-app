@@ -11,6 +11,8 @@ import { DeckBuilderButton } from "@/components/app/deck-builder";
 import { SelectableTile, SelectToggle, SelectionBar, useSelection } from "@/components/app/selection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { StampFilterSelect } from "@/components/app/stamp-filter";
+import { STAMP_KINDS, matchesStamp, type StampFilter } from "@/lib/pokemon/stamps";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -51,6 +53,7 @@ function BinderPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [name, setName] = useState("");
   const selection = useSelection();
+  const [stamp, setStamp] = useState<StampFilter>("all");
 
   if (!binder) {
     return (
@@ -65,6 +68,7 @@ function BinderPage() {
 
   // Each card counted once, times the copies the user owns.
   const value = collectionValueUsd(binder.cards, lib.owned, source, rates);
+  const shown = binder.cards.filter((c) => matchesStamp([c.card.stamp], stamp));
 
   return (
     <div>
@@ -109,8 +113,19 @@ function BinderPage() {
         </div>
       )}
 
+      {binder.cards.length > 0 && (
+        <div className="flex items-center gap-3 px-5 pb-4">
+          <StampFilterSelect value={stamp} onChange={setStamp} kinds={STAMP_KINDS} />
+          {stamp !== "all" && (
+            <span className="tabular text-xs text-muted-foreground">
+              {shown.length} de {binder.cards.length} cartas
+            </span>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-4 px-5 sm:grid-cols-3">
-        {binder.cards.map((c) => (
+        {shown.map((c) => (
           <SelectableTile
             key={c.id}
             active={selection.active}
@@ -153,7 +168,7 @@ function BinderPage() {
 
       <SelectionBar
         selection={selection}
-        visibleIds={binder.cards.map((c) => c.id)}
+        visibleIds={shown.map((c) => c.id)}
         items={binder.cards.filter((c) => selection.ids.has(c.id)).map((c) => ({ card: c.card, language: c.language }))}
         excludeBinderId={binder.id}
         deleteTitle={`¿Quitar ${selection.ids.size} ${selection.ids.size === 1 ? "carta" : "cartas"} de “${binder.name}”?`}
